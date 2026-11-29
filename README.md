@@ -15,6 +15,10 @@ conversations and reviewing the evidence behind their results.
 | `tools/` | Conversation and evidence helpers |
 | `notebooks/` | Review views and examples |
 
+For context delivery and saving timings, use the
+[read-only capture report](tools/context_observability.md). It joins explicit
+work, execution and browser interaction IDs and keeps missing measurements visible.
+
 ## Workflow
 
 Choose a scenario → have a conversation → collect evidence → review → record findings.
