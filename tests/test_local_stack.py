@@ -595,6 +595,8 @@ def test_up_container_env_reaches_the_host_and_mounts_named_dirs(tmp_path, monke
     values = {
         "EPOCH_BACKEND_URL": "http://localhost:9000",
         "EPOCH_CAMPAIGN_SERVER": "http://localhost:9000",
+        "EPOCH_PLATFORM_SERVER": "http://localhost:9000",
+        "EPOCH_PLATFORM_SERVICE_URL": "http://127.0.0.1:9021",
         "EPOCH_AI_URL": "http://localhost:2124",
         "LANGGRAPH_API_URL": "http://localhost:2124",
         "POSTGRES_URI": "postgresql://localhost:5432/langgraph_checkpoints",
@@ -606,6 +608,8 @@ def test_up_container_env_reaches_the_host_and_mounts_named_dirs(tmp_path, monke
     assert writable == []
     assert env["EPOCH_BACKEND_URL"] == "http://host.docker.internal:9000"
     assert env["EPOCH_CAMPAIGN_SERVER"] == "http://host.docker.internal:9000"
+    assert env["EPOCH_PLATFORM_SERVER"] == "http://localhost:9000"
+    assert env["EPOCH_PLATFORM_SERVICE_URL"] == "http://host.docker.internal:9021"
     assert env["EPOCH_AI_URL"] == env["LANGGRAPH_API_URL"] == "http://localhost:8000"
     assert "POSTGRES_URI" not in env
     assert mounts == [str(tmp_path / "templates")]
@@ -655,6 +659,8 @@ def test_up_workers_keep_loopback_through_a_relay(tmp_path, monkeypatch):
     values = {
         "EPOCH_BACKEND_URL": "http://localhost:9000",
         "EPOCH_CAMPAIGN_SERVER": "http://localhost:9000",
+        "EPOCH_PLATFORM_SERVER": "http://localhost:9000",
+        "EPOCH_PLATFORM_SERVICE_URL": "http://127.0.0.1:9021",
         "EPOCH_AI_URL": "http://localhost:2124",
         "LANGGRAPH_API_URL": "http://localhost:2124",
         "EPOCH_DOCUMENT_BACKEND_URL": "http://localhost:9000",
@@ -662,6 +668,8 @@ def test_up_workers_keep_loopback_through_a_relay(tmp_path, monkeypatch):
     }
     env, mounts, writable = local_stack.up_container_env(values)
     assert env["EPOCH_DOCUMENT_BACKEND_URL"] == "http://localhost:9000"
+    assert env["EPOCH_PLATFORM_SERVER"] == "http://localhost:9000"
+    assert env["EPOCH_PLATFORM_SERVICE_URL"] == "http://host.docker.internal:9021"
     assert mounts == [] and writable == [str(journal)]
     port = local_stack.loopback_port(env)
     assert port == 9000
