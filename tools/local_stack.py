@@ -391,9 +391,9 @@ def env_file_text(env: dict[str, str]) -> str:
 RELAY = Path(__file__).resolve().parent / "loopback_forward.py"
 
 
-def loopback_port(env: dict[str, str]) -> int | None:
-    """The Backend port the workers expect on the container's own loopback."""
-    parts = urlsplit(env.get("EPOCH_DOCUMENT_BACKEND_URL", ""))
+def loopback_port(env: dict[str, str], key: str = "EPOCH_DOCUMENT_BACKEND_URL") -> int | None:
+    """An explicitly configured service port expected on the container's loopback."""
+    parts = urlsplit(env.get(key, ""))
     if parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1"):
         return parts.port
     return None
@@ -405,6 +405,7 @@ def up_compose_override(
     image: str = "",
     relay_port: int | None = None,
     mapped: list[tuple[str, str]] = (),
+    gds_relay_port: int | None = None,
 ) -> str:
     lines = [
         "services:",
@@ -417,18 +418,24 @@ def up_compose_override(
         lines += [f'      - "{mount}:{mount}:ro"' for mount in mounts]
         lines += [f'      - "{mount}:{mount}"' for mount in writable]
         lines += [f'      - "{host}:{container}:ro"' for host, container in mapped]
-    if relay_port:
-        # Shares the agent's network, so its loopback reaches the host Backend.
+    # Preserve each service's configured loopback origin and authentication.
+    # The local GDS listener must also bind an interface reachable from Docker.
+    relays = [("backend-loopback", relay_port, "/health")]
+    if gds_relay_port != relay_port:
+        relays.append(("gds-loopback", gds_relay_port, "/healthz"))
+    for name, port, health_path in relays:
+        if not port:
+            continue
         lines += [
-            "  backend-loopback:",
+            f"  {name}:",
             f'    image: "{image}"',
             '    network_mode: "service:langgraph-api"',
-            f'    entrypoint: ["python", "{RELAY}", "{relay_port}", "{CONTAINER_HOST}"]',
+            f'    entrypoint: ["python", "{RELAY}", "{port}", "{CONTAINER_HOST}"]',
             "    volumes:",
             f'      - "{RELAY}:{RELAY}:ro"',
             "    restart: unless-stopped",
             "    healthcheck:",
-            "      test: " + json.dumps(["CMD", "python", "-c", relay_health_probe(relay_port)]),
+            "      test: " + json.dumps(["CMD", "python", "-c", relay_health_probe(port, health_path)]),
             "      interval: 30s",
             "      timeout: 5s",
             "      retries: 3",
@@ -437,12 +444,12 @@ def up_compose_override(
     return "\n".join(lines) + "\n"
 
 
-def relay_health_probe(port: int) -> str:
-    """Probe the forwarded Backend, rather than the inherited API/Redis check."""
+def relay_health_probe(port: int, path: str = "/health") -> str:
+    """Probe the forwarded service, rather than the inherited API/Redis check."""
     return (
         "import http.client; "
         f"c=http.client.HTTPConnection('127.0.0.1',{port},timeout=3); "
-        "c.request('GET','/health'); r=c.getresponse(); "
+        f"c.request('GET',{path!r}); r=c.getresponse(); "
         "raise SystemExit(0 if r.status==200 else 1)"
     )
 
@@ -498,7 +505,8 @@ def prepare_up(
     write_private(ai / UP_CONFIG, json.dumps(graph_config, indent=2))
     write_private(
         ai / UP_COMPOSE,
-        up_compose_override(mounts, writable, image, loopback_port(env), aws_mounts(env, base)),
+        up_compose_override(mounts, writable, image, loopback_port(env), aws_mounts(env, base),
+                            gds_relay_port=loopback_port(env, "EPOCH_GDS_RESULT_ORIGIN")),
     )
     exclude_locally(ai, (UP_CONFIG, UP_ENV, UP_COMPOSE))
     up_env = {**base, "BUILDX_BUILDER": "default"}
