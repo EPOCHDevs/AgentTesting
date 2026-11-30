@@ -73,12 +73,14 @@ def test_general_and_browser_do_not_inherit_identity_authority(tmp_path, monkeyp
         assert key not in general and key not in browser
 
 
-def test_up_maps_both_platform_public_and_internal_origins_to_the_real_host():
+def test_up_keeps_public_catalogue_on_loopback_and_maps_internal_platform_to_host():
     values = {"EPOCH_BACKEND_URL": "http://localhost:9000", "EPOCH_CAMPAIGN_SERVER": "http://localhost:9000",
               "EPOCH_PLATFORM_SERVER": "http://localhost:9000", "EPOCH_PLATFORM_SERVICE_URL": "http://127.0.0.1:9021",
               "EPOCH_AI_URL": "http://localhost:2124", "LANGGRAPH_API_URL": "http://localhost:2124"}
     mapped, _, _ = local_stack.up_container_env(values)
-    assert mapped["EPOCH_PLATFORM_SERVER"] == "http://host.docker.internal:9000"
+    # The SDK permits HTTPS or loopback; the shared network-namespace relay
+    # forwards this public catalogue origin without rewriting its authority.
+    assert mapped["EPOCH_PLATFORM_SERVER"] == "http://localhost:9000"
     assert mapped["EPOCH_PLATFORM_SERVICE_URL"] == "http://host.docker.internal:9021"
     assert values["EPOCH_PLATFORM_SERVICE_URL"] == "http://127.0.0.1:9021"
 
