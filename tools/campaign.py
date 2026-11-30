@@ -217,7 +217,9 @@ class Campaign:
             for revision in config["revisions"].values():
                 text(revision, "revision")
             budget = config.get("budget_usd")
-            if isinstance(budget, bool) or not isinstance(budget, (float, int)) or not math.isfinite(budget) or budget < 0:
+            if budget is None and config.get("budget_mode") == "unlimited":
+                text(config.get("budget_authorization"), "unlimited budget authorization reference")
+            elif isinstance(budget, bool) or not isinstance(budget, (float, int)) or not math.isfinite(budget) or budget < 0:
                 raise ValueError("Declare a nonnegative budget; 0 for a no-paid-work fixture.")
             checks = config.get("checks", {})
             if set(checks) != set(self.criteria):
