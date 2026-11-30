@@ -358,8 +358,10 @@ def up_container_env(values: dict[str, str]) -> tuple[dict[str, str], list[str],
     Returns the env, the host directories it names to mount read-only, and the
     web recovery journal to mount writable."""
     env = dict(values)
-    # The document and web workers stay on their loopback origin; a relay serves it.
-    for key in ("EPOCH_BACKEND_URL", "EPOCH_CAMPAIGN_SERVER", "EPOCH_PLATFORM_SERVER", "EPOCH_PLATFORM_SERVICE_URL"):
+    # Document/web workers and the Platform catalogue keep their loopback
+    # origin through the existing relay; the SDK requires HTTPS or loopback.
+    # Identity uses its separate port and still reaches the host directly.
+    for key in ("EPOCH_BACKEND_URL", "EPOCH_CAMPAIGN_SERVER", "EPOCH_PLATFORM_SERVICE_URL"):
         if key not in env:
             continue
         parts = urlsplit(env[key])
