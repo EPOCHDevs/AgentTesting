@@ -56,6 +56,33 @@ def test_fresh_catalogue_does_not_import_historical_passes(tmp_path):
         Campaign.create(tmp_path, "fresh", "local")
 
 
+def test_explicit_unlimited_budget_retains_authorization(setup):
+    c, _, _, plan = setup
+    unlimited = {**plan, "budget_usd": None, "budget_mode": "unlimited",
+                 "budget_authorization": "campaign/authorization.json: owner explicitly authorized unlimited evaluation"}
+    event = c.append("journey-results", "plan", {
+        "case_id": "RS04", "attempt_id": "unlimited", "plan": unlimited})
+    assert event["data"]["plan"]["budget_usd"] is None
+    assert c.plan_for(c.events(), "unlimited")["data"]["plan"] == unlimited
+
+
+@pytest.mark.parametrize("extra", [{}, {"budget_mode": "unlimited"},
+                                   {"budget_mode": "unlimited", "budget_authorization": " "}])
+def test_null_budget_requires_explicit_mode_and_authorization(setup, extra):
+    c, _, _, plan = setup
+    with pytest.raises(ValueError):
+        c.append("journey-results", "plan", {"case_id": "RS04", "attempt_id": "missing-authority",
+                 "plan": {**plan, "budget_usd": None, **extra}})
+
+
+@pytest.mark.parametrize("budget", [True, -1, float("inf"), float("nan"), "unlimited"])
+def test_invalid_budgets_remain_rejected(setup, budget):
+    c, _, _, plan = setup
+    with pytest.raises(ValueError, match="nonnegative budget"):
+        c.append("journey-results", "plan", {"case_id": "RS04", "attempt_id": "invalid-budget",
+                 "plan": {**plan, "budget_usd": budget}})
+
+
 def test_mcp_handoff_uses_the_declared_driver_instead_of_the_conversation_runner(tmp_path):
     c = Campaign.create(tmp_path, "mcp-scope", "dev", case_ids=["MC03"])
     instructions = handoff(c, "journey-mcp", "MC03")
