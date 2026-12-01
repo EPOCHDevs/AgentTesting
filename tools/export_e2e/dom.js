@@ -1,11 +1,10 @@
-// Measures the Terminal's study print page and the study page it draws (EpochClientPortal
-// StudyPrintPage and the dashboard's own components, ENG-3313). The print page draws the saved
-// result with the study page's components, so both are measured the same way and compared.
+// Measures the Terminal's study page as drawn: the dashboard Platform's files are compared with
+// (ENG-3313: the print page draws the saved result with the study page's own components). Also
+// samples images, such as the chart PNGs of a Markdown or HTML export.
 // Called by Playwright as `page.evaluate(source, input)`, where input is a mode or
 // `{ mode, urls }`; returns plain JSON.
 async (input) => {
   const mode = typeof input === "string" ? input : input.mode
-  const article = document.querySelector("article[data-print-layout]")
   const text = (node) => (node ? node.textContent.replace(/\s+/g, " ").trim() : null)
   const COLUMNS_LABEL = /\((Columns? \d+(?:–\d+)? of \d+)\)$/
 
@@ -100,28 +99,6 @@ async (input) => {
     }
   }
 
-  // The print page: its cover, any notice under it, and the dashboard it draws.
-  const describe = () => {
-    if (!article) return { found: false }
-    const header = article.querySelector(":scope > header")
-    const cover = header
-      ? {
-          title: text(header.querySelector("h1")),
-          exported: text(header.querySelector(":scope > div > p")),
-          facts: header.querySelector(":scope > p")?.textContent ?? null,
-          question: text(header.querySelector("h1")?.parentElement?.querySelector(":scope > :not(h1)")),
-        }
-      : null
-    return {
-      found: true,
-      cover,
-      notices: [...article.querySelectorAll(":scope > p")].map(text),
-      dark: document.documentElement.classList.contains("dark"),
-      body_ready: document.body.dataset.exportReady ?? null,
-      ...measure(article, [header]),
-    }
-  }
-
   // The study page's dashboard: the run view, without its page header or trained models.
   const dashboard = () => {
     const root = document.querySelector("[data-study-run]")
@@ -177,124 +154,7 @@ async (input) => {
     return results
   }
 
-  // The charts the print page drew: each canvas sampled, with the chart (or panel) it belongs to.
-  const canvasStats = () => {
-    if (!article) return []
-    return [...article.querySelectorAll("canvas")].map((canvas, index) => {
-      const owner = canvas.closest("section[aria-labelledby]")
-      const entry = { index, title: text(owner ? containerHeading(owner) : null), width: canvas.width, height: canvas.height }
-      try {
-        Object.assign(entry, sample(canvas, Math.max(1, Math.min(canvas.width, 720)), Math.max(1, Math.round(canvas.height * Math.min(1, 720 / Math.max(1, canvas.width))))))
-      } catch (error) {
-        entry.decoded = false
-        entry.error = String(error).slice(0, 200)
-      }
-      return entry
-    })
-  }
-
-  // Words a cell breaks across lines other than after a hyphen, slash, comma or a
-  // thousands separator's break point: "Succes|s", "N|o|v", "32.3|%".
-  const SOFT_BREAK = /[-–—/,]/
-  const brokenWords = (cell) => {
-    const found = []
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      for (const match of node.data.matchAll(/[^\s​]{2,}/g)) {
-        const range = document.createRange()
-        range.setStart(node, match.index)
-        range.setEnd(node, match.index + match[0].length)
-        if ([...range.getClientRects()].filter((r) => r.width > 0).length < 2) continue
-        let top = null
-        const pieces = [""]
-        for (let i = 0; i < match[0].length; i++) {
-          range.setStart(node, match.index + i)
-          range.setEnd(node, match.index + i + 1)
-          const box = range.getBoundingClientRect()
-          if (top !== null && box.width > 0 && box.top - top > 2 && !SOFT_BREAK.test(match[0][i - 1])) pieces.push("")
-          if (box.width > 0) top = box.top
-          pieces[pieces.length - 1] += match[0][i]
-        }
-        if (pieces.length > 1) found.push(pieces.join("|"))
-      }
-    }
-    return found
-  }
-
-  // Under print media at a page's printable width: does any cell's content run past
-  // its column, any table past the page, or any word break inside itself?
-  const tableOverflow = () => {
-    if (!article) return []
-    const page = article.getBoundingClientRect()
-    return [...article.querySelectorAll("table")].map((table, index) => {
-      const facts = tableFacts(table)
-      const owner = table.closest("section[aria-labelledby]")
-      const rect = table.getBoundingClientRect()
-      const cells = []
-      const broken = []
-      for (const cell of table.querySelectorAll("th, td")) {
-        for (const word of brokenWords(cell))
-          broken.push({ row: cell.parentElement.rowIndex, column: cell.cellIndex, word })
-        const box = cell.getBoundingClientRect()
-        let widest = cell.scrollWidth - cell.clientWidth
-        for (const child of cell.querySelectorAll("*")) {
-          const inner = child.getBoundingClientRect()
-          widest = Math.max(widest, inner.right - box.right, box.left - inner.left)
-        }
-        if (widest > 1)
-          cells.push({
-            row: cell.parentElement.rowIndex,
-            column: cell.cellIndex,
-            text: text(cell).slice(0, 80),
-            overflow_px: Math.round(widest),
-          })
-      }
-      const wrapper = table.parentElement
-      return {
-        index,
-        title: text(owner ? containerHeading(owner) : null),
-        label: facts.label,
-        columns: table.querySelectorAll("thead th").length,
-        table_width: Math.round(rect.width),
-        page_width: Math.round(page.width),
-        past_page_px: Math.round(Math.max(rect.right - page.right, page.left - rect.left, 0)),
-        clipped_px: Math.max(0, table.scrollWidth - wrapper.clientWidth),
-        overflowing_cells: cells.length,
-        examples: cells.slice(0, 5),
-        broken_words: broken.length,
-        broken_examples: broken.slice(0, 8),
-      }
-    })
-  }
-
-  // The page as printed: the colour behind it, under print media.
-  const pageColour = () => ({
-    dark: document.documentElement.classList.contains("dark"),
-    html_background: getComputedStyle(document.documentElement).backgroundColor,
-    body_background: getComputedStyle(document.body).backgroundColor,
-  })
-
-  // Under print media at a page's printable width: does any drawn chart run past the page?
-  const canvasFit = () => {
-    if (!article) return []
-    const page = article.getBoundingClientRect()
-    return [...article.querySelectorAll("canvas")].map((canvas, index) => {
-      const owner = canvas.closest("section[aria-labelledby]")
-      const rect = canvas.getBoundingClientRect()
-      return {
-        index,
-        title: text(owner ? containerHeading(owner) : null),
-        past_page_px: Math.round(Math.max(rect.right - page.right, page.left - rect.left, 0)),
-      }
-    })
-  }
-
-  if (mode === "describe") return describe()
-  if (mode === "canvasFit") return canvasFit()
   if (mode === "dashboard") return dashboard()
   if (mode === "imageStats") return imageStats(input.urls || [])
-  if (mode === "canvasStats") return canvasStats()
-  if (mode === "tableOverflow") return tableOverflow()
-  if (mode === "pageColour") return pageColour()
   throw new Error(`Unknown mode ${mode}`)
 }

@@ -1,4 +1,6 @@
-"""Server-made PDFs through Platform's export routes, as the signed-in owner (no browser).
+"""Server-made exports (PDF, Markdown, HTML) through Platform's export routes, as the signed-in
+owner (no browser). They are what the suite judges the print page by: the print route opens only
+with the read pass Platform makes for its renderer (ENG-3029).
 
 EpochPlatform docs/contracts/exports.md (ENG-3029): POST starts an export (202, `queued`), GET
 reads its state, DELETE cancels a queued one. The Terminal reads the state every 2 s for at most
@@ -11,18 +13,22 @@ Each function returns a JSON-serializable observation; `checks` judges it.
 
 from __future__ import annotations
 
+import base64
+import html
 import io
 import re
 import time
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 
 import httpx
 
-from .browser import pdf_corner, pdf_pages, pdf_text, withhold_urls  # noqa: F401 — the runner withholds URLs with it.
+from .browser import withhold_urls  # noqa: F401 — the runner withholds URLs with it.
+from .pdf import pdf_file_facts
 
 EXPORTS_PATH = "/api/v1/platform/exports"
 POLL_INTERVAL_S = 2.0
@@ -181,15 +187,18 @@ def download(
     return info, (bytes(data) if info.get("status") == 200 and not info.get("error") else None)
 
 
-def pdf_facts(data: bytes) -> dict[str, object]:
-    return {"pdf_header": data[:5] == b"%PDF-", "pages": pdf_pages(data), "bytes": len(data)}
-
-
 KEY_LINE = re.compile(r"^\*\*Key:\*\* ", re.MULTILINE)
+NOTE_LINE = re.compile(r"^> \*\*Note:\*\* (.*)$", re.MULTILINE)
+
+
+def _plain(markdown: str) -> str:
+    """A Markdown line's text: backslash escapes and character references undone."""
+    return " ".join(html.unescape(re.sub(r"\\(.)", r"\1", markdown)).split())
 
 
 def markdown_facts(data: bytes) -> dict[str, object]:
-    """What a Markdown export (.zip) holds: report.md's headings, table lines, chart keys, briefing
+    """What a Markdown export (.zip) holds: report.md's title, cover lines, section headings, each
+    titled block (charts and tables, with a table's row count), notes, chart keys, briefing
     markers, image references and links; and its chart files."""
     facts: dict[str, object] = {"bytes": len(data), "zip": data[:2] == b"PK"}
     try:
@@ -200,10 +209,33 @@ def markdown_facts(data: bytes) -> dict[str, object]:
         facts["error"] = type(error).__name__
         return facts
     lines = report.splitlines()
+    blocks: list[dict[str, object]] = []
+    table: list[str] = []
+
+    def close_table() -> None:
+        if table and blocks:
+            blocks[-1]["table_rows"] = max(0, len(table) - 2)  # Less the header and its rule.
+        table.clear()
+
+    for line in lines:
+        if line.startswith("|"):
+            table.append(line)
+            continue
+        close_table()
+        if line.startswith("#### "):
+            blocks.append({"title": _plain(line[5:])})
+        elif re.match(r"^!\[[^\]]*\]\(charts/", line) and blocks:
+            blocks[-1]["image"] = True
+    close_table()
     facts.update(
         names=names,
         charts=[name for name in names if name.startswith("charts/") and name.endswith(".png")],
-        sections=[line[3:].strip() for line in lines if line.startswith("## ")],
+        title=next((_plain(line[2:]) for line in lines if line.startswith("# ")), None),
+        cover=[_plain(line) for line in lines if re.match(r"^\*\*(Question|Period|Assets|Run date):\*\* ", line)],
+        sections=[_plain(line[3:]) for line in lines if line.startswith("## ")],
+        headings=[_plain(line[4:]) for line in lines if line.startswith("### ")],
+        blocks=blocks,
+        notes=[_plain(note) for note in NOTE_LINE.findall(report)],
         table_lines=sum(1 for line in lines if line.startswith("|")),
         key_lines=len(KEY_LINE.findall(report)),
         checked_items=sum(1 for line in lines if re.match(r"^[-*] \[x\] ", line)),
@@ -211,33 +243,150 @@ def markdown_facts(data: bytes) -> dict[str, object]:
         images=re.findall(r"!\[[^\]]*\]\(([^)]+)\)", report),
         links=re.findall(r"\]\((https?://[^)\s]+)\)", report),
         unsafe="javascript:" in report.lower(),
+        text=report,
     )
     return facts
 
 
+@dataclass
+class _Page(HTMLParser):
+    """Reads an HTML export: titles, sections, titled cards with their table rows and images,
+    notices, links, and anything that would run or load on opening it."""
+
+    theme: str | None = None
+    title: str | None = None
+    sections: list[str] = field(default_factory=list)
+    headings: list[str] = field(default_factory=list)
+    blocks: list[dict[str, object]] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
+    images: list[str] = field(default_factory=list)
+    external_src: int = 0
+    scripts: int = 0
+    event_attributes: int = 0
+    rows: int = 0
+    links: list[str] = field(default_factory=list)
+    unsafe_links: list[str] = field(default_factory=list)
+    briefing_markers: list[str] = field(default_factory=list)
+    text_parts: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._capture: str | None = None
+        self._buffer: list[str] = []
+        self._in_body = False
+        self._in_style = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if any(name.lower().startswith("on") for name, _ in attrs):
+            self.event_attributes += 1
+        if tag == "html":
+            self.theme = values.get("data-theme")
+        elif tag == "script":
+            self.scripts += 1
+        elif tag == "style":
+            self._in_style = True
+        elif tag == "tbody":
+            self._in_body = True
+        elif tag == "tr" and self._in_body:
+            self.rows += 1
+            if self.blocks:
+                self.blocks[-1]["table_rows"] = int(self.blocks[-1].get("table_rows") or 0) + 1  # type: ignore[call-overload]
+        elif tag == "img":
+            source = values.get("src") or ""
+            if source.startswith("data:image/png;base64,"):
+                self.images.append(source)
+                if self.blocks:
+                    self.blocks[-1]["image"] = True
+        elif tag == "a":
+            href = values.get("href") or ""
+            if re.match(r"^https?://", href):
+                self.links.append(href)
+            if not re.match(r"^https?://", href) or "noopener" not in (values.get("rel") or ""):
+                self.unsafe_links.append(f"<a href={href[:60]!r} rel={values.get('rel')!r}>")
+        elif tag == "ul" and "briefing" in (values.get("class") or ""):
+            marker = re.search(r"marker-(\w+)", values.get("class") or "")
+            self.briefing_markers.append(marker[1] if marker else "dot")
+        elif tag in ("h1", "h2", "h3", "h4") or (tag == "p" and "notice" in (values.get("class") or "").split()):
+            self._capture, self._buffer = tag if tag != "p" else "notice", []
+        for name in ("src", "href"):
+            if re.match(r"^(?:https?:)?//", values.get(name) or "") and tag != "a":
+                self.external_src += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "tbody":
+            self._in_body = False
+        if tag == "style":
+            self._in_style = False
+        if self._capture and (tag == self._capture or (self._capture == "notice" and tag == "p")):
+            value = " ".join("".join(self._buffer).split())
+            if self._capture == "h1":
+                self.title = value
+            elif self._capture == "h2":
+                self.sections.append(value)
+            elif self._capture == "h3":
+                self.headings.append(value)
+            elif self._capture == "h4":
+                self.blocks.append({"title": value})
+            else:
+                self.notices.append(value)
+            self._capture = None
+
+    def handle_data(self, data: str) -> None:
+        if self._capture:
+            self._buffer.append(data)
+        if not self._in_style:
+            self.text_parts.append(data)
+
+
 def html_facts(data: bytes) -> dict[str, object]:
-    """What an HTML export holds: its theme, embedded images, table rows, links and anything that
-    would run or load on opening it."""
+    """What an HTML export holds: its theme, title, sections, each titled card (a table's rows, an
+    image), notices, links and anything that would run or load on opening it."""
     text = data.decode(errors="replace")
-    anchors = re.findall(r"<a\s[^>]*>", text)
+    page = _Page()
+    page.feed(text)
+    page.close()
     return {
         "bytes": len(data),
         "doctype": text.lower().startswith("<!doctype html>"),
-        "theme": (re.search(r'<html[^>]*data-theme="(\w+)"', text) or [None, None])[1],
-        "images": len(re.findall(r'<img[^>]+src="data:image/png;base64,', text)),
-        "external_src": len(re.findall(r'\ssrc="(?:https?:|//)', text, re.IGNORECASE)),
-        "scripts": len(re.findall(r"<script[\s>]", text, re.IGNORECASE)),
-        "event_attributes": len(re.findall(r"<[^>]+\son\w+=", text, re.IGNORECASE)),
-        "rows": text.count("<tr>"),
-        "sections": re.findall(r"<h2>([^<]*)</h2>", text),
-        "links": re.findall(r'<a\s[^>]*href="(https?://[^"]+)"', text),
-        "unsafe_links": [a for a in anchors if not re.search(r'href="https?://', a) or "noopener" not in a],
-        "briefing_markers": re.findall(r'<ul class="briefing marker-(\w+)">', text),
+        "theme": page.theme,
+        "title": page.title,
+        "sections": page.sections,
+        "headings": page.headings,
+        "blocks": page.blocks,
+        "notes": page.notices,
+        "images": len(page.images),
+        "external_src": page.external_src,
+        "scripts": page.scripts,
+        "event_attributes": page.event_attributes,
+        "rows": page.rows,
+        "links": page.links,
+        "unsafe_links": page.unsafe_links,
+        "briefing_markers": page.briefing_markers,
+        "text": " ".join(" ".join(page.text_parts).split()),
     }
+
+
+def chart_images(fmt: str, path: Path) -> list[str]:
+    """A kept Markdown or HTML export's chart images, as PNG data URLs in the file's order."""
+    if fmt == "markdown":
+        with zipfile.ZipFile(path) as archive:
+            names = sorted(n for n in archive.namelist() if n.startswith("charts/") and n.endswith(".png"))
+            return [f"data:image/png;base64,{base64.b64encode(archive.read(n)).decode()}" for n in names]
+    if fmt == "html":
+        return re.findall(r'src="(data:image/png;base64,[A-Za-z0-9+/=]+)"', path.read_text(errors="replace"))
+    return []
 
 
 FILE_FACTS = {"markdown": markdown_facts, "html": html_facts}
 FILE_NAMES = {"markdown": "server-export.zip", "html": "server-export.html"}
+
+
+def export_file_name(fmt: str, paper: str, theme: str) -> str:
+    """Where a kept export is written in the fixture's evidence folder."""
+    if fmt in FILE_NAMES:
+        return FILE_NAMES[fmt] if theme == "light" else FILE_NAMES[fmt].replace(".", f"-{theme}.")
+    return f"server-export-{paper}.pdf" if theme == "light" else f"server-export-{paper}-{theme}.pdf"
 
 
 def export_run(
@@ -251,11 +400,10 @@ def export_run(
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
     fetch: Callable[[str], tuple[dict[str, object], bytes | None]] = download,
-    text: Callable[[Path], str | None] = pdf_text,
-    corner: Callable[[Path], dict[str, object] | None] = pdf_corner,
+    pdf_facts: Callable[[Path, Path | None], dict[str, object]] = pdf_file_facts,
 ) -> dict[str, object]:
     """One server export of a run (a PDF unless `fmt` says Markdown or HTML), in `theme`: POST,
-    poll, then download, check and keep the file as evidence."""
+    poll, then download, read and keep the file as evidence."""
     began = clock()
     answer = exports.create(run_id, paper, fmt, theme)
     observed: dict[str, object] = {
@@ -276,20 +424,14 @@ def export_run(
     url = final.get("download_url")
     if final.get("state") == "ready" and isinstance(url, str) and url:
         info, data = fetch(url)
-        if data is not None and fmt in FILE_FACTS:
-            info.update(FILE_FACTS[fmt](data))
-            if not info.get("over_limit"):
-                path = out / FILE_NAMES[fmt]
-                path.write_bytes(data)
-                info["path"] = path.name
-        elif data is not None:
-            info.update(pdf_facts(data))
-            if not info.get("over_limit"):
-                path = out / (f"server-export-{paper}.pdf" if theme == "light" else f"server-export-{paper}-{theme}.pdf")
-                path.write_bytes(data)
-                info["path"] = path.name
-                observed["text"] = text(path)
-                observed["page1_corner"] = corner(path)
+        if data is not None and not info.get("over_limit"):
+            path = out / export_file_name(fmt, paper, theme)
+            path.write_bytes(data)
+            info["path"] = path.name
+            if fmt in FILE_FACTS:
+                info.update(FILE_FACTS[fmt](data))
+            else:
+                info.update(pdf_facts(path, path.with_name(f"{path.stem}-page-1.png")))
         observed["download"] = info
     return observed
 
