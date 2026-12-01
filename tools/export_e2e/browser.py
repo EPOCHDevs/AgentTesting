@@ -1,4 +1,6 @@
-"""Drives the Terminal in headless Chrome: the study page's Export menu, then the print route.
+"""Drives the Terminal in headless Chrome: the study page's Export menu and dashboard, then the
+print route in each theme. The print route draws the saved result with the study page's own
+components (ENG-3313), so both pages are measured the same way and compared.
 
 Sign-in: the browser gets the cached login's ID and access tokens in localStorage
 under the keys aws-amplify v6 reads (`CognitoIdentityServiceProvider.<client>.…`),
@@ -37,6 +39,11 @@ MIN_TOKEN_SECONDS = 35 * 60
 NO_DASHBOARD_NOTICE = "This run didn’t publish a dashboard."
 # The printable width of a portrait page with 15 mm margins, in CSS pixels.
 PAGE_CONTENT_WIDTH = {"A4": 680, "Letter": 703}
+# The renderer lays the print page out at the paper's width (EpochPlatform chrome.ts VIEWPORTS), so
+# charts drawn on screen are the size they print. The suite does the same before it prints.
+PAPER_VIEWPORT = {"A4": {"width": 794, "height": 1123}, "Letter": {"width": 816, "height": 1056}}
+# The themes the print page is checked in: light (the default) and dark (`?theme=dark`).
+THEMES = ("light", "dark")
 # Starting an assistant run is a POST to a thread's runs (or a stateless run).
 AI_RUN = re.compile(r"/runs(/stream|/wait|/batch|/crons)?/?$")
 
@@ -188,9 +195,18 @@ class Terminal:
         )
 
     def observe(
-        self, run_id: str, study_id: str, out: Path, formats: list[Mapping[str, object]]
+        self,
+        run_id: str,
+        study_id: str,
+        out: Path,
+        formats: list[Mapping[str, object]],
+        themes: tuple[str, ...] = THEMES,
     ) -> dict[str, object]:
-        """Opens the study and its print route, measures both, and writes the evidence files."""
+        """Opens the study and its print route, measures both, and writes the evidence files.
+
+        The print route is opened as the Terminal links it (light, every format prepared), then once
+        more in each other theme (`?theme=…&format=pdf`), each measured and printed.
+        """
         out.mkdir(parents=True, exist_ok=True)
         observation: dict[str, object] = {"run_id": run_id, "study_id": study_id, "ai_runs": []}
         ai_runs: list[dict[str, str]] = observation["ai_runs"]  # type: ignore[assignment]
@@ -199,16 +215,34 @@ class Terminal:
             study = context.new_page()
             study_log = Recorder(study, self.stack, ai_runs)
             observation["menu"] = self._menu(study, run_id, study_id, out)
+            if observation["menu"].get("found"):  # type: ignore[union-attr]
+                observation["dashboard"] = self._dashboard(study, out)
             observation["study_page"] = {"console": study_log.console, "failed_requests": study_log.failed}
-            href = observation["menu"].get("print_href") or f"/print/studies/{study_id}?run={run_id}"  # type: ignore[union-attr]
+            href = f"/print/studies/{study_id}?run={run_id}"
             printed = context.new_page()
+            printed.set_viewport_size(PAPER_VIEWPORT["A4"])
             print_log = Recorder(printed, self.stack, ai_runs)
-            observation["print"] = self._print(printed, str(href), out)
+            observation["print"] = self._print(printed, href, out)
             if observation["print"].get("ready") == "true":  # type: ignore[union-attr]
                 observation.update(self._measure(printed, out))
             observation["print_page"] = {"console": print_log.console, "failed_requests": print_log.failed}
             study.close()
             printed.close()
+            themed: dict[str, object] = {}
+            if observation["print"].get("ready") == "true":  # type: ignore[union-attr]
+                for theme in themes:
+                    if theme == "light":
+                        continue
+                    page = context.new_page()
+                    page.set_viewport_size(PAPER_VIEWPORT["A4"])
+                    log = Recorder(page, self.stack, ai_runs)
+                    visit = self._print(page, f"{href}&theme={theme}&format=pdf", out, name=f"print-page-{theme}.png")
+                    if visit.get("ready") == "true":
+                        visit.update(self._measure_theme(page, out, theme))
+                    visit["console"], visit["failed_requests"] = log.console, log.failed
+                    themed[theme] = visit
+                    page.close()
+            observation["themes"] = themed
         finally:
             context.close()
         observation["formats"] = {
@@ -337,7 +371,31 @@ class Terminal:
         pdf = next((i for i in details["items"] if i["label"] == "PDF"), None)
         return {"found": True, "kind": "menu", "url": url, **details, "print_href": pdf["href"] if pdf else None}
 
-    def _print(self, page: Page, href: str, out: Path) -> dict[str, object]:
+    def _dashboard(self, page: Page, out: Path) -> dict[str, object]:
+        """The study page's dashboard as a reader sees it, every exhibit mounted.
+
+        Exhibits mount as they near view, so the workspace is scrolled through first; an exhibit
+        that hasn't mounted still shows its title. The page measures the same way as the print page.
+        """
+        page.evaluate(
+            """async () => {
+              const pane = document.querySelector("main") || document.scrollingElement
+              for (let at = 0; at <= pane.scrollHeight; at += Math.max(400, pane.clientHeight * 0.8)) {
+                pane.scrollTo(0, at)
+                await new Promise((resolve) => setTimeout(resolve, 250))
+              }
+              pane.scrollTo(0, 0)
+            }"""
+        )
+        try:
+            page.wait_for_load_state("networkidle", timeout=20_000)
+        except PlaywrightTimeout:
+            pass
+        page.wait_for_timeout(1_000)
+        page.screenshot(path=str(out / "study-dashboard.png"))
+        return page.evaluate(DOM_SCRIPT, "dashboard")
+
+    def _print(self, page: Page, href: str, out: Path, name: str = "print-page.png") -> dict[str, object]:
         url = self.ui_url + href if href.startswith("/") else href
         started = time.monotonic()
         page.goto(url, wait_until="domcontentloaded", timeout=90_000)
@@ -354,7 +412,7 @@ class Terminal:
         result["elapsed_s"] = round(time.monotonic() - started, 1)
         if result["ready"] != "true":
             result["message"] = page.evaluate("document.body.innerText.slice(0, 1000)")
-            page.screenshot(path=str(out / "print-page.png"))
+            page.screenshot(path=str(out / name))
         return result
 
     def _measure(self, page: Page, out: Path) -> dict[str, object]:
@@ -367,21 +425,28 @@ class Terminal:
         found["dom"] = page.evaluate(DOM_SCRIPT, "describe")
         # The printed text, so text that must never reach a file can be looked for.
         found["article_text"] = page.locator("article[data-print-layout]").inner_text()
-        found["images"] = page.evaluate(DOM_SCRIPT, "imageStats")
-        page.screenshot(path=str(out / "print-screen.png"))
-        overflow = {}
+        # Markdown and HTML embed the export data's chart images; the PDF draws the charts itself.
+        found["images"] = page.evaluate(DOM_SCRIPT, {"mode": "imageStats", "urls": chart_images(export)})
+        found["canvases"] = page.evaluate(DOM_SCRIPT, "canvasStats")
+        page.screenshot(path=str(out / "print-screen.png"), full_page=True)
+        overflow, charts_fit = {}, {}
         page.emulate_media(media="print")
         for paper, width in PAGE_CONTENT_WIDTH.items():
             page.set_viewport_size({"width": width, "height": 1000})
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(600)  # Charts redraw at the new width.
             overflow[paper] = page.evaluate(DOM_SCRIPT, "tableOverflow")
+            charts_fit[paper] = page.evaluate(DOM_SCRIPT, "canvasFit")
+        found["colour"] = page.evaluate(DOM_SCRIPT, "pageColour")
         page.emulate_media(media="screen")
-        page.set_viewport_size({"width": 1440, "height": 900})
         found["overflow"] = overflow
+        found["charts_fit"] = charts_fit
         pdfs = {}
         for paper, css_size in (("A4", True), ("Letter", False)):
+            # Laid out at the paper's width before it prints, as the renderer does.
+            page.set_viewport_size(PAPER_VIEWPORT[paper])
+            page.wait_for_timeout(600)
             path = out / f"export-{paper.lower()}.pdf"
-            page.pdf(path=str(path), format=paper, prefer_css_page_size=css_size)
+            page.pdf(path=str(path), format=paper, prefer_css_page_size=css_size, print_background=True)
             data = path.read_bytes()
             pdfs[paper] = {
                 "path": path.name,
@@ -390,10 +455,27 @@ class Terminal:
                 "media_box": pdf_media_box(data),
                 "prefer_css_page_size": css_size,
             }
+        page.set_viewport_size(PAPER_VIEWPORT["A4"])
         found["pdf"] = pdfs
         found["page1"] = render_page1(out / "export-a4.pdf", out / "page-1.png", page)
+        found["page1_corner"] = pdf_corner(out / "export-a4.pdf")
         found["pdf_text"] = pdf_text(out / "export-a4.pdf")
         (out / "export-data.json").write_text(json.dumps(found["export"], indent=1))
+        return found
+
+    def _measure_theme(self, page: Page, out: Path, theme: str) -> dict[str, object]:
+        """The print page in another theme: what it draws, the colour behind it, and its A4 PDF."""
+        found: dict[str, object] = {"dom": page.evaluate(DOM_SCRIPT, "describe")}
+        found["canvases"] = page.evaluate(DOM_SCRIPT, "canvasStats")
+        page.emulate_media(media="print")
+        found["colour"] = page.evaluate(DOM_SCRIPT, "pageColour")
+        page.emulate_media(media="screen")
+        path = out / f"export-a4-{theme}.pdf"
+        page.pdf(path=str(path), format="A4", prefer_css_page_size=True, print_background=True)
+        data = path.read_bytes()
+        found["pdf"] = {"path": path.name, "bytes": len(data), "pages": pdf_pages(data)}
+        found["page1"] = render_page1(path, out / f"page-1-{theme}.png", page)
+        found["page1_corner"] = pdf_corner(path)
         return found
 
 
@@ -459,6 +541,47 @@ def _print_tab(popup: Page) -> dict[str, object]:
     found = {"path": parts.path, "run": (parse_qs(parts.query).get("run") or [None])[0]}
     popup.close()
     return found
+
+
+def chart_images(export: Mapping[str, object]) -> list[str]:
+    """The export data's chart images (PNG data URLs), in order."""
+    return [
+        str(block["image"])
+        for section in export.get("sections") or []  # type: ignore[union-attr]
+        for block in section.get("blocks") or []
+        if block.get("kind") == "chart" and isinstance(block.get("image"), str)
+    ]
+
+
+def pdf_corner(pdf: Path) -> dict[str, object] | None:
+    """Page 1's top-left margin colour and the page's mean brightness (poppler), or None.
+
+    A dark export is dark to the page's edge: the margin as well as the cards.
+    """
+    if not shutil.which("pdftoppm"):
+        return None
+    done = subprocess.run(
+        ["pdftoppm", "-r", "20", "-f", "1", "-l", "1", "-singlefile", str(pdf)],
+        capture_output=True,
+        timeout=120,
+    )
+    if done.returncode != 0:
+        return None
+    return ppm_facts(done.stdout)
+
+
+def ppm_facts(data: bytes) -> dict[str, object] | None:
+    """The top-left pixel and mean brightness (0–255) of a binary PPM (P6) image."""
+    header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+(\d+)\s", data)
+    if not header:
+        return None
+    width, height = int(header[1]), int(header[2])
+    pixels = data[header.end() :]
+    if len(pixels) < width * height * 3:
+        return None
+    corner = list(pixels[0:3])
+    brightness = sum(pixels[: width * height * 3]) / (width * height * 3)
+    return {"corner_rgb": corner, "mean_brightness": round(brightness, 1), "size": [width, height]}
 
 
 def pdf_text(pdf: Path) -> str | None:

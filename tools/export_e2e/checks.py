@@ -1,8 +1,10 @@
 """Judges one recorded observation of a study's export. Pure: JSON in, results out.
 
-The expected texts are the Terminal's own (EpochClientPortal StudyExportMenu,
-StudyPrintPage, PrintLayout and StudyPage/lib/export.ts). The browser runs in UTC,
-so dates are formatted in UTC here too.
+The expected texts are the Terminal's own (EpochClientPortal StudyExportMenu, StudyPrintPage
+and StudyPage/lib/export.ts). Since ENG-3313 the print page draws the saved result with the
+study page's own components, so it is compared with the study page as drawn; the export data
+(what Markdown and HTML are made from) is compared with both. The browser runs in UTC, so
+dates are formatted in UTC here too.
 """
 
 from __future__ import annotations
@@ -89,20 +91,6 @@ def expected_title(export: Mapping[str, object]) -> str:
     return f"{study['title']} – {day(parse_instant(str(study['runDate'])))}"
 
 
-def units(blocks: Sequence[Mapping[str, object]]) -> list[dict[str, object]]:
-    """PrintLayout's `units`: each heading with the block after it."""
-    result: list[dict[str, object]] = []
-    for block in blocks:
-        last = result[-1] if result else None
-        if block.get("kind") == "heading":
-            result.append({"heading": block})
-        elif last is not None and "heading" in last and "block" not in last:
-            last["block"] = block
-        else:
-            result.append({"block": block})
-    return result
-
-
 def all_blocks(export: Mapping[str, object]) -> list[Mapping[str, object]]:
     return [
         block
@@ -126,67 +114,6 @@ def norm(value: object) -> object:
 def _image(block: Mapping[str, object]) -> Mapping[str, object] | None:
     image = block.get("image")
     return image if isinstance(image, Mapping) else None
-
-
-def _block_mismatch(expected: Mapping[str, object], seen: Mapping[str, object] | None) -> str | None:
-    """Why a rendered block does not show the export block, or None when it does."""
-    kind = expected.get("kind")
-    if seen is None:
-        return f"{kind} block missing"
-    title = norm(expected.get("title"))
-    if kind == "chart":
-        figure = seen.get("figure")
-        if not isinstance(figure, Mapping):
-            return f"chart {title!r} is not drawn as a figure"
-        if figure.get("title") != title:
-            return f"chart title {figure.get('title')!r}, expected {title!r}"
-        image = _image(expected)
-        drawn = figure.get("image")
-        if image:
-            if not isinstance(drawn, Mapping):
-                return f"chart {title!r} has no image"
-            if drawn.get("sha256") != image.get("sha256"):
-                return f"chart {title!r} shows a different image than the export data"
-        elif drawn:
-            return f"chart {title!r} shows an image the export data does not have"
-        else:
-            message = norm(expected.get("message") or CHART_FAILED)
-            if figure.get("message") != message:
-                return f"chart {title!r} says {figure.get('message')!r}, expected {message!r}"
-        return None
-    if kind == "table":
-        if title not in (seen.get("h4") or []):
-            return f"table {title!r} has no title"
-        if expected.get("message"):
-            if norm(expected["message"]) not in (seen.get("ps") or []):
-                return f"table {title!r} does not say {expected['message']!r}"
-            return None
-        tables = seen.get("tables") or []
-        if not tables:
-            return f"table {title!r} is not drawn"
-        return _table_parts_mismatch(expected, tables)
-    if kind == "metrics":
-        metrics = seen.get("metrics")
-        count = len(expected.get("metrics") or [])  # type: ignore[arg-type]
-        if not isinstance(metrics, Mapping) or len(metrics.get("labels") or []) != count:
-            return f"metrics {title or ''!r}: expected {count} values"
-        return None
-    if kind == "list":
-        count = len(expected.get("items") or [])  # type: ignore[arg-type]
-        if seen.get("list_items") != count:
-            return f"briefing {title or ''!r} lists {seen.get('list_items')} items, expected {count}"
-        return None
-    if kind == "notice":
-        if seen.get("tag") != "p" or seen.get("text") != norm(expected.get("text")):
-            return f"notice {expected.get('text')!r} not shown"
-        return None
-    if kind == "text":
-        if not seen.get("text"):
-            return "text block is empty"
-        if title and title not in (seen.get("h4") or []):
-            return f"text {title!r} has no title"
-        return None
-    return f"unknown block kind {kind!r}"
 
 
 def _table_parts_mismatch(
@@ -373,52 +300,143 @@ def check_export_data(obs: Mapping[str, object], run: Profile | None) -> Result:
     )
 
 
-def check_sections(obs: Mapping[str, object]) -> Result:
+def _section_exhibits(dom: Mapping[str, object]) -> list[Mapping[str, object]]:
+    return [e for e in dom.get("exhibits") or [] if isinstance(e, Mapping)]  # type: ignore[union-attr]
+
+
+def drawn_titles(dom: Mapping[str, object]) -> list[str]:
+    """Each drawn exhibit's title in order; a split chart is its panels, "<title> · <panel>", as
+    the export data names them (the panel alone when the chart has no title)."""
+    titles: list[str] = []
+    for exhibit in _section_exhibits(dom):
+        panels = [p for p in exhibit.get("panels") or [] if isinstance(p, Mapping)]  # type: ignore[union-attr]
+        title = str(exhibit.get("title") or "")
+        if panels:
+            titles += [" · ".join(part for part in (title, str(p.get("title") or "")) if part) for p in panels]
+        else:
+            titles.append(title)
+    return titles
+
+
+def subsequence(wanted: Sequence[object], within: Sequence[object]) -> list[object]:
+    """The items of `wanted` not found in `within` in the same order."""
+    missing, at = [], 0
+    for item in wanted:
+        try:
+            at = list(within).index(item, at) + 1
+        except ValueError:
+            missing.append(item)
+    return missing
+
+
+def _first_difference(want: Sequence[object], got: Sequence[object]) -> str:
+    for index in range(max(len(want), len(got))):
+        a = want[index] if index < len(want) else None
+        b = got[index] if index < len(got) else None
+        if a != b:
+            return f"#{index + 1}: study page {a!r}, print page {b!r}"
+    return "none"
+
+
+def check_dashboard_match(obs: Mapping[str, object]) -> Result:
+    """The print page is the dashboard (ENG-3313): the study page's section headings, its charts and
+    tables in order, the summary's metric groups, and its citations, drawn by the same components."""
+    name = "dashboard-match"
+    board, dom = obs.get("dashboard"), obs.get("dom")
+    if not isinstance(board, Mapping) or not board.get("found"):
+        return Result(name, SKIP, "The study page's dashboard was not measured")
+    if not isinstance(dom, Mapping) or not dom.get("found"):
+        return Result(name, FAIL, "The print page was not drawn")
+    problems, notes = [], []
+    for key, label in (("headings", "section headings"), ("metric_groups", "summary metric groups")):
+        want, got = list(board.get(key) or []), list(dom.get(key) or [])  # type: ignore[arg-type]
+        if want != got:
+            problems.append(f"{label} differ, first at {_first_difference(want, got)}")
+    want = [e.get("title") for e in _section_exhibits(board)]
+    got = [e.get("title") for e in _section_exhibits(dom)]
+    if want != got:
+        problems.append(f"charts and tables differ, first at {_first_difference(want, got)}")
+    # The study page shows a long briefing's first items until "Show more"; the print page all.
+    want_links, got_links = list(board.get("links") or []), list(dom.get("links") or [])  # type: ignore[arg-type]
+    missing = subsequence([tuple(link) for link in want_links], [tuple(link) for link in got_links])
+    if missing:
+        problems.append(f"{len(missing)} of the study page's links are not printed, e.g. {missing[0]!r}")
+    elif len(got_links) > len(want_links):
+        notes.append(f"{len(got_links) - len(want_links)} more links print than the study page shows folded")
+    if problems:
+        return Result(name, FAIL, "; ".join(problems), notes)
+    return Result(
+        name,
+        PASS,
+        f"{len(got)} charts and tables, {len(dom.get('headings') or [])} sections, "  # type: ignore[arg-type]
+        f"{len(dom.get('metric_groups') or [])} metric groups and {len(got_links)} links as the study page draws them",  # type: ignore[arg-type]
+        notes,
+    )
+
+
+def check_export_match(obs: Mapping[str, object]) -> Result:
+    """The export data (Markdown and HTML) has the dashboard's sections and its charts and tables,
+    in the dashboard's order. Cards the data keeps as metrics are the only drawn exhibits it may
+    not list as charts or tables; a section left out must be one with nothing to export."""
+    name = "export-matches-dashboard"
     export, dom = obs.get("export"), obs.get("dom")
     if not isinstance(export, Mapping) or not isinstance(dom, Mapping) or not dom.get("found"):
-        return Result("sections-and-blocks", FAIL, "The print layout was not rendered")
-    sections = list(export.get("sections") or [])  # type: ignore[arg-type]
-    drawn = list(dom.get("sections") or [])  # type: ignore[arg-type]
+        return Result(name, SKIP, "No export data or print page")
+    sections = [str(norm(s.get("title"))) for s in export.get("sections") or []]  # type: ignore[union-attr]
+    headings = [str(h) for h in dom.get("headings") or []]  # type: ignore[union-attr]
     problems = []
-    if len(sections) != len(drawn):
-        problems.append(f"{len(drawn)} sections printed, the export has {len(sections)}")
-    for index, (section, seen) in enumerate(zip(sections, drawn)):
-        where = f"section {index + 1} {section.get('title')!r}"
-        if seen.get("title") != norm(section.get("title")):
-            problems.append(f"{where} printed as {seen.get('title')!r}")
-        if (norm(section.get("description")) or None) != (seen.get("description") or None):
-            problems.append(f"{where} description differs")
-        expected = units(section.get("blocks") or [])
-        found = list(seen.get("units") or [])
-        if len(expected) != len(found):
-            problems.append(f"{where}: {len(found)} parts printed, expected {len(expected)}")
-        for part, unit in zip(expected, found):
-            heading = part.get("heading")
-            if heading is not None:
-                got = (unit.get("heading") or {}).get("text")
-                if got != norm(heading.get("text")):  # type: ignore[union-attr]
-                    problems.append(f"{where}: heading {got!r}, expected {heading.get('text')!r}")  # type: ignore[union-attr]
-            if "block" in part:
-                mismatch = _block_mismatch(part["block"], unit.get("block"))  # type: ignore[arg-type]
-                if mismatch:
-                    problems.append(f"{where}: {mismatch}")
-            if unit.get("extra"):
-                problems.append(f"{where}: unexpected extra elements in a part")
-    total = len(all_blocks(export))
-    if problems:
-        more = f" (+{len(problems) - 8} more)" if len(problems) > 8 else ""
-        return Result("sections-and-blocks", FAIL, "; ".join(problems[:8]) + more)
-    split = [
-        len(unit["block"]["tables"])
-        for section in drawn
-        for unit in section.get("units") or []
-        if unit.get("block") and len(unit["block"].get("tables") or []) > 1
+    out_of_order = subsequence(sections, headings)
+    if out_of_order:
+        problems.append(f"sections not drawn in this order: {out_of_order[:3]}")
+    drawn = drawn_titles(dom)
+    exhibits = [
+        str(norm(b.get("title")))
+        for b in all_blocks(export)
+        if b.get("kind") == "chart" or (b.get("kind") == "table")
     ]
-    parts = f"; {len(split)} wide tables printed in {sum(split)} column parts" if split else ""
-    return Result("sections-and-blocks", PASS, f"All {len(sections)} sections and {total} blocks printed in order{parts}")
+    missing = subsequence(exhibits, drawn)
+    if missing:
+        problems.append(f"charts or tables in the data but not drawn in order: {missing[:3]}")
+    metrics = {str(norm(b.get("title"))) for b in all_blocks(export) if b.get("kind") == "metrics" and b.get("title")}
+    by_title = {str(e.get("title")): e for e in _section_exhibits(dom)}
+    lost = [
+        title
+        for title in drawn
+        if title not in exhibits
+        and not (title in metrics or (by_title.get(title) or {}).get("cards"))
+    ]
+    if lost:
+        problems.append(f"drawn but not in the export data: {lost[:3]}")
+    left_out = [h for h in headings if h not in sections]
+    exhibit_sections = {str(e.get("section")) for e in _section_exhibits(dom)}
+    emptied = [h for h in left_out if h in exhibit_sections]
+    if emptied:
+        problems.append(f"sections with charts or tables left out of the data: {emptied[:3]}")
+    if problems:
+        return Result(name, FAIL, "; ".join(problems))
+    notes = [f"{len(left_out)} drawn sections have nothing to export: {left_out[:3]}"] if left_out else []
+    return Result(name, PASS, f"{len(sections)} sections and {len(exhibits)} charts and tables in the dashboard's order", notes)
+
+
+def check_print_controls(obs: Mapping[str, object]) -> Result:
+    """A printed page has nothing only a screen can use, and nothing still drawing when it's ready."""
+    name = "print-shows-no-controls"
+    dom = obs.get("dom")
+    if not isinstance(dom, Mapping) or not dom.get("found"):
+        return Result(name, SKIP, "The print page was not drawn")
+    controls = list(dom.get("controls") or [])  # type: ignore[arg-type]
+    problems = []
+    if controls:
+        problems.append(f"{len(controls)} controls print: {controls[:5]}")
+    if dom.get("pending"):
+        problems.append(f"{dom['pending']} exhibits were still drawing when the page said it was ready")
+    if problems:
+        return Result(name, FAIL, "; ".join(problems))
+    return Result(name, PASS, "No control prints and nothing was still drawing (table headers' sort buttons print as text)")
 
 
 def check_images(obs: Mapping[str, object]) -> Result:
+    """The export data's chart images (what Markdown and HTML embed) decode and aren't blank."""
     export = obs.get("export")
     if not isinstance(export, Mapping):
         return Result("chart-images", SKIP, "No export data")
@@ -429,7 +447,7 @@ def check_images(obs: Mapping[str, object]) -> Result:
     with_image = [c for c in charts if _image(c)]
     problems, notes = [], []
     if len(stats) != len(with_image):
-        problems.append(f"{len(stats)} images printed, the export has {len(with_image)}")
+        problems.append(f"{len(stats)} images decoded, the export has {len(with_image)}")
     for chart, stat in zip(with_image, stats):
         title = chart.get("title")
         if not stat.get("decoded") or not stat.get("natural_width") or not stat.get("natural_height"):
@@ -441,11 +459,10 @@ def check_images(obs: Mapping[str, object]) -> Result:
             problems.append(
                 f"{title!r} is blank ({stat.get('distinct_colors')} colours, {stat.get('non_background')} drawn)"
             )
-        width, height = chart.get("width") or 0, chart.get("height") or 0
-        if width and height:
-            drawn = stat["natural_width"] / stat["natural_height"]
-            if abs(drawn - width / height) > 0.02:  # type: ignore[operator]
-                problems.append(f"{title!r} is {stat['natural_width']}x{stat['natural_height']}, not {width}:{height}")
+        width = chart.get("width") or 0
+        # The key is drawn under the plot, so only the width keeps the plot's size (twice its pixels).
+        if width and abs(stat["natural_width"] - 2 * width) > 2:  # type: ignore[operator]
+            problems.append(f"{title!r} is {stat['natural_width']}px wide, not {2 * width}")  # type: ignore[operator]
     for chart in charts:
         if _image(chart):
             continue
@@ -453,9 +470,40 @@ def check_images(obs: Mapping[str, object]) -> Result:
             notes.append(f"{chart.get('title')!r}: {GRAPH_MESSAGE} (documented limitation)")
         else:
             problems.append(f"{chart.get('title')!r} has no image: {chart.get('message')!r}")
+    keyed = [c for c in with_image if len(c.get("legend") or []) > 1]  # type: ignore[arg-type]
+    if keyed:
+        notes.append(f"{len(keyed)} images carry a key of {sum(len(c.get('legend') or []) for c in keyed)} series")  # type: ignore[arg-type]
     if problems:
         return Result("chart-images", FAIL, "; ".join(problems[:8]), notes)
-    return Result("chart-images", PASS, f"{len(with_image)} chart images decoded and not blank", notes)
+    return Result("chart-images", PASS, f"{len(with_image)} chart images in the data decoded and not blank", notes)
+
+
+def check_charts_drawn(obs: Mapping[str, object]) -> Result:
+    """The print page drew every chart the data has an image of, each canvas not blank."""
+    name = "charts-drawn"
+    export, canvases = obs.get("export"), obs.get("canvases")
+    if not isinstance(export, Mapping) or not isinstance(canvases, list):
+        return Result(name, SKIP, "Not measured")
+    images = sum(1 for b in all_blocks(export) if b.get("kind") == "chart" and _image(b))
+    drawn = [c for c in canvases if isinstance(c, Mapping)]
+    titled = {str(c.get("title")) for c in drawn}
+    problems, notes = [], []
+    blank = [
+        c.get("title")
+        for c in drawn
+        if c.get("decoded")
+        and ((c.get("non_background") or 0) < MIN_NON_BACKGROUND or (c.get("distinct_colors") or 0) < MIN_DISTINCT_COLOURS)
+    ]
+    unreadable = [c.get("title") for c in drawn if c.get("decoded") is False]
+    if blank:
+        problems.append(f"{len(blank)} drawn charts are blank: {blank[:3]}")
+    if unreadable:
+        notes.append(f"{len(unreadable)} canvases couldn't be read back (a cross-origin image): {unreadable[:3]}")
+    if len(titled) < images:
+        problems.append(f"{len(titled)} charts drawn, the data has images of {images}")
+    if problems:
+        return Result(name, FAIL, "; ".join(problems), notes)
+    return Result(name, PASS, f"{len(titled)} charts drawn ({len(drawn)} canvases), none blank", notes)
 
 
 def check_overflow(obs: Mapping[str, object]) -> Result:
@@ -480,10 +528,14 @@ def check_overflow(obs: Mapping[str, object]) -> Result:
                 problems.append(f"{paper}: {name!r} runs {table['past_page_px']}px past the page")
             if (table.get("clipped_px") or 0) > 1:
                 problems.append(f"{paper}: {name!r} is clipped by {table['clipped_px']}px")
+    for paper, charts in (obs.get("charts_fit") or {}).items():  # type: ignore[union-attr]
+        wide = [c for c in charts if (c.get("past_page_px") or 0) > 1]
+        if wide:
+            problems.append(f"{paper}: {len(wide)} charts run past the page, e.g. {wide[0].get('title')!r} by {wide[0]['past_page_px']}px")
     count = len(next(iter(overflow.values())))
     if problems:
         return Result("table-cells-fit", FAIL, "; ".join(problems[:6]))
-    return Result("table-cells-fit", PASS, f"{count} tables fit A4 and Letter widths; no cell overflows its column")
+    return Result("table-cells-fit", PASS, f"{count} tables and every chart fit A4 and Letter widths; no cell overflows its column")
 
 
 def check_words(obs: Mapping[str, object]) -> Result:
@@ -508,80 +560,81 @@ def check_words(obs: Mapping[str, object]) -> Result:
 
 
 def check_row_limit(obs: Mapping[str, object]) -> Result:
+    """Each table prints whole or in labelled column parts, each with its first 200 rows and the
+    limit line when there are more; the data keeps every row."""
     export, dom = obs.get("export"), obs.get("dom")
-    if not isinstance(export, Mapping) or not isinstance(dom, Mapping):
+    if not isinstance(export, Mapping) or not isinstance(dom, Mapping) or not dom.get("found"):
         return Result("row-limit", SKIP, "No export data")
-    tables = [b for b in all_blocks(export) if b.get("kind") == "table" and not b.get("message")]
+    tables = [b for b in all_blocks(export) if b.get("kind") == "table" and not b.get("message") and b.get("columns")]
     if not tables:
         return Result("row-limit", SKIP, "The export has no tables with rows")
-    drawn = [
-        unit.get("block")
-        for section in dom.get("sections") or []  # type: ignore[union-attr]
-        for unit in section.get("units") or []
-        if unit.get("block") and unit["block"].get("tables") and unit["block"].get("h4")
-    ]
+    drawn: dict[str, list[Mapping[str, object]]] = {}
+    for exhibit in _section_exhibits(dom):
+        if exhibit.get("tables"):
+            drawn.setdefault(str(exhibit.get("title")), []).append(exhibit)
+    drawn_all = [list(group) for group in drawn.values()]
     problems, long_tables = [], 0
-    by_title: dict[str, list[Mapping[str, object]]] = {}
-    for block in drawn:
-        for title in block.get("h4") or []:  # type: ignore[union-attr]
-            by_title.setdefault(title, []).append(block)  # type: ignore[arg-type]
     for table in tables:
+        title = str(norm(table.get("title")))
         rows = len(table.get("rows") or [])  # type: ignore[arg-type]
-        line = f"Showing {PRINT_ROW_LIMIT} of {rows} rows. The Markdown export has every row."
-        candidates = by_title.get(str(norm(table.get("title"))), [])
+        candidates = drawn.get(title, [])
         if not candidates:
-            problems.append(f"{table.get('title')!r} not printed")
+            problems.append(f"{title!r} not printed")
             continue
-        block = candidates.pop(0)
-        # Each printed part (or the whole table) carries the rows and its limit line.
-        for drawn in block["tables"]:  # type: ignore[union-attr]
-            part = drawn.get("part") or {}
-            name = f"{table.get('title')!r}" + (f" ({part['label']})" if part.get("label") else "")
-            limit = part.get("limit_line") if "part" in drawn else next(
-                (p for p in block.get("ps") or [] if str(p).startswith("Showing ")), None  # type: ignore[union-attr]
-            )
-            if rows > PRINT_ROW_LIMIT:
-                if drawn.get("body_rows") != PRINT_ROW_LIMIT:
-                    problems.append(f"{name} prints {drawn.get('body_rows')} of {rows} rows")
-                if limit != line:
-                    problems.append(f"{name} has no limit line {line!r}")
-            elif limit:
+        parts = [t for t in candidates.pop(0).get("tables") or [] if isinstance(t, Mapping)]  # type: ignore[union-attr]
+        wrong = _table_parts_mismatch(table, [{**t, "part": {"title": title, "label": t.get("label")}} for t in parts])
+        if wrong:
+            problems.append(wrong)
+        line = f"Showing {PRINT_ROW_LIMIT} of {rows} rows. The Markdown export has every row."
+        for part in parts:
+            name = f"{title!r}" + (f" ({part['label']})" if part.get("label") else "")
+            if rows > PRINT_ROW_LIMIT and part.get("limit_line") != line:
+                problems.append(f"{name} has no limit line {line!r}")
+            if rows <= PRINT_ROW_LIMIT and part.get("limit_line"):
                 problems.append(f"{name} has a limit line with only {rows} rows")
         long_tables += rows > PRINT_ROW_LIMIT
     if problems:
         return Result("row-limit", FAIL, "; ".join(problems[:6]))
+    split = [len(e.get("tables") or []) for group in drawn_all for e in group if len(e.get("tables") or []) > 1]  # type: ignore[arg-type]
+    parts = f"; {len(split)} wide tables printed in {sum(split)} column parts" if split else ""
     if long_tables:
-        return Result("row-limit", PASS, f"{long_tables} tables over {PRINT_ROW_LIMIT} rows print {PRINT_ROW_LIMIT} rows and the limit line")
-    return Result("row-limit", PASS, f"No table over {PRINT_ROW_LIMIT} rows; all {len(tables)} print every row with no limit line")
+        return Result("row-limit", PASS, f"{long_tables} tables over {PRINT_ROW_LIMIT} rows print {PRINT_ROW_LIMIT} rows and the limit line{parts}")
+    return Result("row-limit", PASS, f"No table over {PRINT_ROW_LIMIT} rows; all {len(tables)} print every row with no limit line{parts}")
 
 
 def check_notices(obs: Mapping[str, object], run: Profile | None) -> Result:
-    """AI text notices: usage-limit ones where Backend skipped text, and one 'unavailable' notice
-    under the cover when other AI text failed; each with its own text, as the page prints it."""
+    """AI text notices: usage-limit ones where Backend skipped text and one 'unavailable' notice in
+    the data when other AI text failed, each with its own text. The print page says the same: a
+    dashboard-wide skip under the cover, a section's where its interpretation would be."""
     export, dom = obs.get("export"), obs.get("dom")
     if not isinstance(export, Mapping) or not isinstance(dom, Mapping):
         return Result("ai-text-notices", SKIP, "No export data")
     found = notices(export)
     wrong = [n for n in found if n.get("text") != NOTICE_TEXT.get(str(n.get("reason", "usage_limit")))]
-    top = list(export.get("notices") or [])  # type: ignore[arg-type]
+    top = [n for n in export.get("notices") or [] if n.get("reason", "usage_limit") == "usage_limit"]  # type: ignore[union-attr]
     drawn = [n for n in dom.get("notices") or [] if n]  # type: ignore[union-attr]
+    printed = " ".join(str(obs.get("article_text") or "").split())
     unavailable = notices(export, "unavailable")
     problems = []
     if wrong:
         problems.append(f"notice {wrong[0].get('reason')!r} reads {wrong[0].get('text')!r}")
     if drawn != [n.get("text") for n in top]:
-        problems.append(f"page notices {drawn}, expected {[n.get('text') for n in top]}")
+        problems.append(f"notices under the cover {drawn}, expected {[n.get('text') for n in top]}")
+    for notice in found:
+        if str(notice.get("text")) not in printed:
+            problems.append(f"{notice.get('text')!r} is in the data but not printed")
+            break
     if run is not None and run.ai_text_skipped and not notices(export, "usage_limit"):
         problems.append("Backend skipped AI text for the usage limit, but no notice prints")
     if run is not None and run.ai_text_unavailable and len(unavailable) != 1:
         problems.append(f"Backend's AI text failed: expected one 'unavailable' notice, found {len(unavailable)}")
-    if any(n not in top for n in unavailable):
-        problems.append("an 'unavailable' notice prints inside a section, not under the cover")
+    if any(n not in (export.get("notices") or []) for n in unavailable):  # type: ignore[operator]
+        problems.append("an 'unavailable' notice is inside a section of the data, not with the run's notices")
     if problems:
         return Result("ai-text-notices", FAIL, "; ".join(problems))
     if found:
         texts = ", ".join(sorted({repr(n.get("text")) for n in found}))
-        return Result("ai-text-notices", PASS, f"{len(found)} notices print {texts}")
+        return Result("ai-text-notices", PASS, f"{len(found)} notices in the data and printed: {texts}")
     return Result("ai-text-notices", PASS, "No AI text was skipped or failed; no notice expected or printed")
 
 
@@ -632,8 +685,11 @@ def check_expectations(obs: Mapping[str, object], fixture: Fixture) -> Result:
     for title in fixture.expect.get("sections_with_tables") or []:  # type: ignore[union-attr]
         section = next((s for s in export.get("sections") or [] if norm(s.get("title")) == norm(title)), None)  # type: ignore[union-attr]
         tables = [b for b in (section or {}).get("blocks") or [] if b.get("kind") == "table" and b.get("rows")]
-        drawn = next((s for s in dom.get("sections") or [] if s.get("title") == norm(title)), None)  # type: ignore[union-attr]
-        printed = sum(len((u.get("block") or {}).get("tables") or []) for u in (drawn or {}).get("units") or [])
+        printed = sum(
+            len(e.get("tables") or [])  # type: ignore[arg-type]
+            for e in _section_exhibits(dom)
+            if e.get("section") == norm(title)
+        )
         facts.append(f"{title!r}: {len(tables)} tables, {printed} printed")
         if not tables or not printed:
             problems.append(f"section {title!r} exports {len(tables)} tables with rows and prints {printed}")
@@ -1031,6 +1087,220 @@ def check_pdf_server_ui(obs: Mapping[str, object]) -> Result:
     return Result(name, SKIP, f"{LIMIT_REACHED} ({_answer(post)})")
 
 
+# --- themes ---------------------------------------------------------------------------
+
+# A page reads as light or dark by its brightness (0–255): the dashboard's light workspace is
+# #f5f6f8, its dark one #111318.
+LIGHT_ABOVE, DARK_BELOW = 160, 80
+RGB = re.compile(r"rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)")
+
+
+def brightness(css: object) -> float | None:
+    found = RGB.match(str(css or ""))
+    return sum(float(part) for part in found.groups()) / 3 if found else None
+
+
+def _theme_problems(theme: str, dom: object, colour: object, corner: object) -> list[str]:
+    """Why a page and its first PDF page don't read as `theme`, or nothing."""
+    problems = []
+    dark = theme == "dark"
+    if isinstance(dom, Mapping) and bool(dom.get("dark")) != dark:
+        problems.append(f"the page is {'dark' if dom.get('dark') else 'light'}")
+    if isinstance(colour, Mapping):
+        shade = brightness(colour.get("html_background"))
+        if shade is not None and (shade >= DARK_BELOW if dark else shade <= LIGHT_ABOVE):
+            problems.append(f"its printed background is {colour.get('html_background')}")
+    if isinstance(corner, Mapping):
+        rgb = corner.get("corner_rgb") or []
+        edge = sum(rgb) / 3 if rgb else None  # type: ignore[arg-type]
+        if edge is not None and (edge >= DARK_BELOW if dark else edge <= LIGHT_ABOVE):
+            problems.append(f"page 1's margin is rgb{tuple(rgb)}")  # type: ignore[arg-type]
+    return problems
+
+
+def check_themes(obs: Mapping[str, object]) -> Result:
+    """The print page in each theme (ENG-3313): light by default and dark with `?theme=dark`, to the
+    page's edge in the PDF, with the same charts drawn and nothing left drawing or to click."""
+    name = "export-themes"
+    if (obs.get("print") or {}).get("ready") != "true":  # type: ignore[union-attr]
+        return Result(name, SKIP, "The print page wasn't ready")
+    problems = [f"light: {p}" for p in _theme_problems("light", obs.get("dom"), obs.get("colour"), obs.get("page1_corner"))]
+    drawn = {str(c.get("title")) for c in obs.get("canvases") or [] if isinstance(c, Mapping)}  # type: ignore[union-attr]
+    themes = obs.get("themes") or {}
+    assert isinstance(themes, Mapping)
+    for theme, visit in themes.items():
+        if not isinstance(visit, Mapping) or visit.get("ready") != "true":
+            problems.append(f"{theme}: not ready ({(visit or {}).get('ready')!r}: {(visit or {}).get('message')!r})")  # type: ignore[union-attr]
+            continue
+        problems += [f"{theme}: {p}" for p in _theme_problems(theme, visit.get("dom"), visit.get("colour"), visit.get("page1_corner"))]
+        dom = visit.get("dom") or {}
+        assert isinstance(dom, Mapping)
+        if dom.get("pending") or dom.get("controls"):
+            problems.append(f"{theme}: {dom.get('pending')} still drawing, controls {list(dom.get('controls') or [])[:3]}")  # type: ignore[arg-type]
+        seen = {str(c.get("title")) for c in visit.get("canvases") or [] if isinstance(c, Mapping)}  # type: ignore[union-attr]
+        if seen != drawn:
+            problems.append(f"{theme}: draws {len(seen)} charts, light draws {len(drawn)}")
+        if visit.get("console") or visit.get("failed_requests"):
+            problems.append(f"{theme}: {len(visit.get('console') or [])} console errors, {len(visit.get('failed_requests') or [])} failed requests")  # type: ignore[arg-type]
+    if problems:
+        return Result(name, FAIL, "; ".join(problems[:6]))
+    checked = ", ".join(["light", *themes.keys()])
+    return Result(name, PASS, f"Printed in {checked}: each page and its PDF's margin in its theme, the same charts drawn")
+
+
+# --- Markdown and HTML made on the server ---------------------------------------------------
+
+
+def _server_file(obs: Mapping[str, object], fmt: str) -> tuple[Mapping[str, object] | None, Result | None]:
+    """The format's server export, or the result that stops its check."""
+    name = f"{fmt}-server"
+    made = (obs.get("server_exports") or {}).get(fmt)  # type: ignore[union-attr]
+    if not isinstance(made, Mapping):
+        return None, Result(name, SKIP, f"{fmt} wasn't asked for in this attempt (--server-formats)")
+    if made.get("error"):
+        return None, Result(name, FAIL, f"The suite could not complete the export: {made['error']}")
+    post = made.get("post") or {}
+    assert isinstance(post, Mapping)
+    skipped = _not_live(post)
+    if skipped:
+        return None, Result(name, SKIP, skipped.detail)
+    if post.get("status") != 202:
+        return None, Result(name, FAIL, f"{_answer(post)}, expected 202")
+    final = made.get("export") or {}
+    assert isinstance(final, Mapping)
+    if made.get("outcome") != "final" or final.get("state") != "ready":
+        reason = (final.get("failure") or {}).get("reason")  # type: ignore[union-attr]
+        return None, Result(name, FAIL, f"Ended {final.get('state')} {reason!r}: {_timeline(made)}")
+    got = made.get("download") or {}
+    assert isinstance(got, Mapping)
+    if got.get("status") != 200 or got.get("error"):
+        return None, Result(name, FAIL, f"The download answered {got.get('status') or got.get('error')}")
+    return got, None
+
+
+def _table_lines(export: Mapping[str, object]) -> tuple[int, int]:
+    """Markdown table lines (header, rule, every row) and HTML rows (header and every row)."""
+    tables = [b for b in all_blocks(export) if b.get("kind") == "table" and b.get("columns")]
+    rows = sum(len(b.get("rows") or []) for b in tables)  # type: ignore[arg-type]
+    return rows + 2 * len(tables), rows + len(tables)
+
+
+def _sources(export: Mapping[str, object]) -> list[str]:
+    return [
+        str(source.get("url"))
+        for block in all_blocks(export)
+        if block.get("kind") == "list"
+        for item in block.get("items") or []  # type: ignore[union-attr]
+        for source in item.get("sources") or []
+        if re.match(r"^https?://", str(source.get("url") or ""), re.IGNORECASE)
+    ]
+
+
+def check_markdown_server(obs: Mapping[str, object]) -> Result:
+    """The Markdown export: report.md with the data's sections, every table row, a key for every
+    keyed chart, each briefing's marker and its citations, and each chart as a PNG beside it."""
+    got, stop = _server_file(obs, "markdown")
+    if stop:
+        return stop
+    assert got is not None
+    export = obs.get("export")
+    if not isinstance(export, Mapping):
+        return Result("markdown-server", SKIP, "No export data to compare the file with")
+    problems = []
+    if not got.get("zip") or got.get("error"):
+        problems.append(f"not a readable zip ({got.get('error')})")
+    charts = [b for b in all_blocks(export) if b.get("kind") == "chart" and _image(b)]
+    if len(got.get("charts") or []) != len(charts):  # type: ignore[arg-type]
+        problems.append(f"{len(got.get('charts') or [])} chart files, the data has {len(charts)} images")  # type: ignore[arg-type]
+    if sorted(got.get("images") or []) != sorted(got.get("charts") or []):  # type: ignore[arg-type]
+        problems.append("report.md doesn't refer to exactly its chart files")
+    sections = [str(norm(s.get("title") or "Section")) for s in export.get("sections") or []]  # type: ignore[union-attr]
+    if [str(norm(s)) for s in got.get("sections") or []] != sections:  # type: ignore[union-attr]
+        problems.append(f"sections {got.get('sections')}, the data has {sections}")
+    lines, _ = _table_lines(export)
+    if got.get("table_lines") != lines:
+        problems.append(f"{got.get('table_lines')} table lines, the data's tables need {lines} (every row)")
+    keyed = sum(1 for b in all_blocks(export) if b.get("kind") == "chart" and b.get("legend"))
+    if got.get("key_lines") != keyed:
+        problems.append(f"{got.get('key_lines')} Key lines, the data has {keyed} keyed charts")
+    lists = [b for b in all_blocks(export) if b.get("kind") == "list"]
+    checked = sum(len(b.get("items") or []) for b in lists if b.get("marker") == "Check")  # type: ignore[arg-type]
+    dashed = sum(len(b.get("items") or []) for b in lists if b.get("marker") == "Dash")  # type: ignore[arg-type]
+    if (got.get("checked_items") or 0) < checked or (got.get("dash_lines") or 0) < dashed:  # type: ignore[operator]
+        problems.append(f"briefing markers lost: {got.get('checked_items')} checked of {checked}, {got.get('dash_lines')} dash lines of {dashed}")
+    missing = sorted(set(_sources(export)) - set(got.get("links") or []))  # type: ignore[arg-type]
+    if missing:
+        problems.append(f"{len(missing)} citations aren't links, e.g. {missing[0]}")
+    if got.get("unsafe"):
+        problems.append("report.md has a javascript: link")
+    if problems:
+        return Result("markdown-server", FAIL, "; ".join(problems[:6]))
+    return Result(
+        "markdown-server",
+        PASS,
+        f"{len(sections)} sections, {lines} table lines, {keyed} keys, {len(charts)} chart files; markers and citations kept",
+    )
+
+
+def check_html_server(obs: Mapping[str, object]) -> Result:
+    """The HTML export: in the theme asked for, every table row and chart image, each briefing's
+    marker, citations as links that open only when followed, and nothing that runs or loads."""
+    got, stop = _server_file(obs, "html")
+    if stop:
+        return stop
+    assert got is not None
+    export = obs.get("export")
+    if not isinstance(export, Mapping):
+        return Result("html-server", SKIP, "No export data to compare the file with")
+    made = (obs.get("server_exports") or {}).get("html") or {}  # type: ignore[union-attr]
+    theme = made.get("theme", "light")  # type: ignore[union-attr]
+    problems = []
+    if not got.get("doctype"):
+        problems.append("no <!doctype html>")
+    if got.get("theme") != theme:
+        problems.append(f"shown {got.get('theme')!r}, asked for {theme!r}")
+    charts = sum(1 for b in all_blocks(export) if b.get("kind") == "chart" and _image(b))
+    if got.get("images") != charts:
+        problems.append(f"{got.get('images')} embedded images, the data has {charts}")
+    _, rows = _table_lines(export)
+    if got.get("rows") != rows:
+        problems.append(f"{got.get('rows')} table rows, the data's tables have {rows} with their headers")
+    for key, what in (("scripts", "scripts"), ("external_src", "external loads"), ("event_attributes", "event attributes")):
+        if got.get(key):
+            problems.append(f"{got[key]} {what}")
+    if got.get("unsafe_links"):
+        problems.append(f"links without an http(s) address or noopener: {list(got['unsafe_links'])[:2]}")  # type: ignore[arg-type]
+    missing = sorted(set(_sources(export)) - set(got.get("links") or []))  # type: ignore[arg-type]
+    if missing:
+        problems.append(f"{len(missing)} citations aren't links, e.g. {missing[0]}")
+    markers = [str(b.get("marker") or "Dot").lower() for b in all_blocks(export) if b.get("kind") == "list"]
+    if list(got.get("briefing_markers") or []) != markers:  # type: ignore[arg-type]
+        problems.append(f"briefing markers {got.get('briefing_markers')}, the data has {markers}")
+    if problems:
+        return Result("html-server", FAIL, "; ".join(problems[:6]))
+    return Result(
+        "html-server",
+        PASS,
+        f"{theme}, {rows} table rows, {charts} images, {len(got.get('links') or [])} links (noopener); nothing runs or loads",  # type: ignore[arg-type]
+    )
+
+
+def check_pdf_server_theme(obs: Mapping[str, object]) -> Result:
+    """The server PDF's first page is in the theme asked for, to its margin."""
+    name = "pdf-server-theme"
+    server = obs.get("server_pdf")
+    if not isinstance(server, Mapping) or not isinstance(server.get("download"), Mapping):
+        return Result(name, SKIP, "No server PDF")
+    corner = server.get("page1_corner")
+    if not isinstance(corner, Mapping):
+        return Result(name, SKIP, "Page 1 not rendered: pdftoppm (poppler) is not installed")
+    theme = str(server.get("theme") or "light")
+    problems = _theme_problems(theme, None, None, corner)
+    if problems:
+        return Result(name, FAIL, f"asked for {theme}: " + "; ".join(problems))
+    return Result(name, PASS, f"{theme}: page 1's margin rgb{tuple(corner.get('corner_rgb') or [])}")  # type: ignore[arg-type]
+
+
 def evaluate(
     obs: Mapping[str, object], fixture: Fixture, formats: Sequence[Format], run: Profile | None
 ) -> list[Result]:
@@ -1047,8 +1317,11 @@ def evaluate(
             check_shape(obs, fixture, run),
             check_cover(obs),
             check_document_title(obs),
-            check_sections(obs),
+            check_dashboard_match(obs),
+            check_export_match(obs),
+            check_print_controls(obs),
             check_images(obs),
+            check_charts_drawn(obs),
             check_overflow(obs),
             check_words(obs),
             check_row_limit(obs),
@@ -1056,13 +1329,16 @@ def evaluate(
             check_internal_reasons(obs, fixture, run),
             *([check_expectations(obs, fixture)] if fixture.expect.get("notices") or fixture.expect.get("sections_with_tables") else []),
             check_pdfs(obs),
+            check_themes(obs),
         ]
     # Server-made PDFs, in observations recorded since they were checked. The attempt-wide probes
     # (cancel, another owner, the Terminal's Export → PDF) are on one fixture's observation.
     if "server_pdf" in obs:
         results.append(check_pdf_server(obs, empty))
         if not empty:
-            results.append(check_pdf_server_text(obs))
+            results += [check_pdf_server_text(obs), check_pdf_server_theme(obs)]
+    if "server_exports" in obs and not empty:
+        results += [check_markdown_server(obs), check_html_server(obs)]
     if "server_pdf_cancel" in obs:
         results.append(check_pdf_server_cancel(obs))
     if "server_pdf_other_owner" in obs:

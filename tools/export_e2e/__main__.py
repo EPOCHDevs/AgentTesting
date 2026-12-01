@@ -38,12 +38,12 @@ def suite_dir(artifacts: Path) -> Path:
     return artifacts / "export-e2e"
 
 
-def guarded(work: Callable[..., dict[str, object]], *args: object) -> dict[str, object]:
-    """A server PDF observation, or the error that stopped it, without any URL it named."""
+def guarded(work: Callable[..., dict[str, object]], *args: object, **options: object) -> dict[str, object]:
+    """A server export observation, or the error that stopped it, without any URL it named."""
     from .server_pdf import withhold_urls
 
     try:
-        return work(*args)
+        return work(*args, **options)
     except Exception as error:  # noqa: BLE001 — record it; the fixture's other checks stand.
         return {"error": withhold_urls(f"{type(error).__name__}: {str(error)[:300]}")}
 
@@ -258,6 +258,9 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
         "backend_url": stack.backend_url,
         "started_at": now(),
         "suite_commit": git_commit(),
+        "themes": list(args.themes),
+        "server_formats": list(args.server_formats),
+        "server_theme": args.server_theme,
         "playwright": metadata.version("playwright"),
     }
     usage_before = backend.usage()
@@ -311,17 +314,25 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
             out.mkdir(parents=True, exist_ok=True)
             (out / "profile.json").write_text(json.dumps(run.to_json(), indent=1))
             try:
-                obs = terminal.observe(run.run_id, run.study_id, out, formats)
+                obs = terminal.observe(run.run_id, run.study_id, out, formats, args.themes)
             except Exception as error:  # noqa: BLE001 — record and continue with the next fixture.
                 record.update(outcome="error", error=f"{type(error).__name__}: {str(error)[:400]}")
                 (out / "error.txt").write_text(traceback.format_exc())
                 continue
             obs["fixture"] = fixture.id
             empty = run.status == "completed" and not run.categories
-            print(f"{fixture.id}: asking Platform for its server PDF…", flush=True)
-            obs["server_pdf"] = guarded(server_pdf.export_run, exports, run.run_id, out)
-            posts.append({"fixture": fixture.id, "via": "api", "status": obs["server_pdf"].get("post", {}).get("status")})  # type: ignore[union-attr]
-            if not empty and not probed and (obs.get("menu") or {}).get("found"):  # type: ignore[union-attr]
+            for fmt in args.server_formats:
+                # A run without a dashboard is refused in every format; its PDF says so.
+                if empty and fmt != "pdf":
+                    continue
+                print(f"{fixture.id}: asking Platform for its {fmt} ({args.server_theme})…", flush=True)
+                made = guarded(server_pdf.export_run, exports, run.run_id, out, fmt=fmt, theme=args.server_theme)
+                if fmt == "pdf":
+                    obs["server_pdf"] = made
+                else:
+                    obs.setdefault("server_exports", {})[fmt] = made  # type: ignore[union-attr]
+                posts.append({"fixture": fixture.id, "via": f"api ({fmt})", "status": made.get("post", {}).get("status")})  # type: ignore[union-attr]
+            if not empty and not probed and "server_pdf" in obs and (obs.get("menu") or {}).get("found"):  # type: ignore[union-attr]
                 probed = True
                 cancel = guarded(server_pdf.cancel_probe, exports, run.run_id)
                 obs["server_pdf_cancel"] = cancel
@@ -515,11 +526,36 @@ def main() -> None:
                 "environment's, with the environment's Backend, sign-in and fixtures",
             )
             command.add_argument("--ready-timeout", type=float, default=180, help="Seconds to wait for data-export-ready")
+            command.add_argument(
+                "--themes",
+                default="light,dark",
+                help="Themes the print page is opened and printed in (comma-separated; light always). "
+                "Browser only: no export is asked for.",
+            )
+            command.add_argument(
+                "--server-formats",
+                default="pdf",
+                help="Formats asked of Platform for each fixture (comma-separated: pdf, markdown, html). "
+                "Each is one export of the owner's 20 an hour.",
+            )
+            command.add_argument(
+                "--server-theme",
+                choices=("light", "dark"),
+                default="light",
+                help="The theme the server exports are drawn in",
+            )
     check = sub.add_parser("recheck")
     check.add_argument("attempt")
     args = parser.parse_args()
     if getattr(args, "attempt", None) and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}", args.attempt):
         parser.error("Use a simple attempt name, not a path.")
+    if args.command == "run":
+        args.themes = tuple(dict.fromkeys(["light", *(t.strip() for t in args.themes.split(",") if t.strip())]))
+        args.server_formats = tuple(dict.fromkeys(f.strip() for f in args.server_formats.split(",") if f.strip()))
+        if set(args.themes) - {"light", "dark"}:
+            parser.error("--themes takes light and dark.")
+        if set(args.server_formats) - {"pdf", "markdown", "html"}:
+            parser.error("--server-formats takes pdf, markdown and html.")
     catalog = load_catalog(args.catalog)
     if getattr(args, "ui_url", None):
         try:
