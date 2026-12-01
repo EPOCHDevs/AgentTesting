@@ -324,7 +324,37 @@ def export_data() -> dict:
     }
 
 
+LIMIT_LINE = "Showing 200 of 250 rows. The Markdown export has every row."
+
+
+def table_part(label: str | None, headers: list[str], rows: int = 200, limit: str | None = LIMIT_LINE) -> dict:
+    """A printed table (or one column part of it), as dom.js measures it."""
+    return {"label": label, "header_cells": len(headers), "headers": headers, "body_rows": rows, "limit_line": limit}
+
+
+def exhibits() -> list[dict]:
+    return [
+        {"title": "Close", "section": "Overview", "panels": [], "canvases": 1, "tables": [], "cards": 0, "text": "Close"},
+        {"title": "All rows", "section": "Rows", "panels": [], "canvases": 0, "tables": [table_part(None, ["A", "B"])], "cards": 0, "text": "All rows"},
+        {"title": "Links", "section": "Rows", "panels": [], "canvases": 0, "tables": [], "cards": 0, "text": "Links"},
+    ]
+
+
+def dashboard() -> dict:
+    """The study page's dashboard, as dom.js measures it."""
+    return {
+        "found": True,
+        "headings": ["Overview", "Rows"],
+        "exhibits": exhibits(),
+        "metric_groups": [],
+        "links": [],
+        "controls": ["Show methods and checks", "Download PNG"],
+        "pending": 2,  # Exhibits the study page hasn't drawn yet: only the print page must finish.
+    }
+
+
 def dom() -> dict:
+    """The print page: its cover and the dashboard it draws."""
     return {
         "found": True,
         "cover": {
@@ -334,26 +364,27 @@ def dom() -> dict:
             "question": "How did returns differ?",
         },
         "notices": [],
-        "sections": [
-            {
-                "title": "Overview",
-                "description": None,
-                "units": [
-                    {"heading": {"text": "Key charts"}, "block": {"tag": "figure", "text": "Close", "h4": [], "ps": [], "figure": {"title": "Close", "image": {"sha256": IMAGE["sha256"]}, "message": None}}},
-                    {"heading": None, "block": {"tag": "div", "text": "A 1 B 2", "h4": [], "ps": [], "metrics": {"lists": 1, "labels": ["A", "B"]}}},
-                    {"heading": None, "block": {"tag": "div", "text": "x", "h4": [], "ps": [], "list_items": 1}},
-                    {"heading": None, "block": {"tag": "div", "text": "Method Some text", "h4": ["Method"], "ps": []}},
-                ],
-            },
-            {
-                "title": "Rows",
-                "description": None,
-                "units": [
-                    {"heading": None, "block": {"tag": "div", "text": "All rows", "h4": ["All rows"], "ps": ["Showing 200 of 250 rows. The Markdown export has every row."], "tables": [{"header_cells": 2, "body_rows": 200}]}},
-                    {"heading": None, "block": {"tag": "figure", "text": "Links", "h4": [], "ps": [checks.GRAPH_MESSAGE], "figure": {"title": "Links", "image": None, "message": checks.GRAPH_MESSAGE}}},
-                ],
-            },
-        ],
+        "dark": False,
+        **{**dashboard(), "controls": [], "pending": 0},
+    }
+
+
+LIGHT = {"dark": False, "html_background": "rgb(245, 246, 248)", "body_background": "rgba(0, 0, 0, 0)"}
+DARK = {"dark": True, "html_background": "rgb(17, 19, 24)", "body_background": "rgba(0, 0, 0, 0)"}
+CANVAS = {"index": 0, "title": "Close", "decoded": True, "distinct_colors": 60, "non_background": 0.3}
+
+
+def dark_visit() -> dict:
+    return {
+        "ready": "true",
+        "elapsed_s": 3.1,
+        "dom": {**dom(), "dark": True},
+        "canvases": [dict(CANVAS)],
+        "colour": dict(DARK),
+        "pdf": {"path": "export-a4-dark.pdf", "bytes": 60000, "pages": 6},
+        "page1_corner": {"corner_rgb": [17, 19, 24], "mean_brightness": 30.0, "size": [165, 233]},
+        "console": [],
+        "failed_requests": [],
     }
 
 
@@ -369,17 +400,25 @@ def observation() -> dict:
             "items": [{"label": "PDF", "description": checks.PDF_DESCRIPTION, "href": f"/print/studies/{STUDY}?run={RUN}", "target": "_blank", "rel": "noopener noreferrer"}],
         },
         "formats": {"pdf": {"offered": True}, "markdown": {"offered": False}, "space": {"offered": False}},
+        "dashboard": dashboard(),
         "print": {"ready": "true", "elapsed_s": 4.2},
         "document_title": "Election returns – 16 Nov 2026",
         "export": export_data(),
         "dom": dom(),
-        "images": [{"index": 0, "decoded": True, "natural_width": 1440, "natural_height": 800, "distinct_colors": 80, "non_background": 0.2}],
+        "article_text": "Election returns\nOverview\nClose\nRows\nAll rows",
+        # The data's image is the plot (twice its 720 px) with its key drawn under it.
+        "images": [{"index": 0, "decoded": True, "natural_width": 1440, "natural_height": 880, "distinct_colors": 80, "non_background": 0.2}],
+        "canvases": [dict(CANVAS)],
         "overflow": {
             "A4": [{"index": 0, "title": "All rows", "overflowing_cells": 0, "past_page_px": 0, "clipped_px": 0, "examples": []}],
             "Letter": [{"index": 0, "title": "All rows", "overflowing_cells": 0, "past_page_px": 0, "clipped_px": 0, "examples": []}],
         },
+        "charts_fit": {"A4": [{"index": 0, "title": "Close", "past_page_px": 0}], "Letter": [{"index": 0, "title": "Close", "past_page_px": 0}]},
+        "colour": dict(LIGHT),
         "pdf": {"A4": {"bytes": 50000, "pages": 6, "media_box": [0, 0, 595.92, 842.88]}, "Letter": {"bytes": 50000, "pages": 7, "media_box": [0, 0, 612, 792]}},
+        "page1_corner": {"corner_rgb": [245, 246, 248], "mean_brightness": 236.0, "size": [165, 233]},
         "print_page": {"console": [], "failed_requests": []},
+        "themes": {"dark": dark_visit()},
     }
 
 
@@ -430,23 +469,67 @@ def test_print_readiness_failures_stop_the_layout_checks() -> None:
     obs = observation()
     obs["print"] = {"ready": "error", "elapsed_s": 1.0, "message": "This run couldn’t be loaded."}
     result = statuses(obs)
-    assert result["print-ready"] == "fail" and "sections-and-blocks" not in result
+    assert result["print-ready"] == "fail" and "dashboard-match" not in result
     obs["print"] = {"ready": None, "elapsed_s": 180.0, "message": ""}
     assert "No data-export-ready within 180.0s" in failing(obs)["print-ready"]
 
 
-def test_missing_blocks_wrong_images_and_headings_fail_sections() -> None:
+def test_the_print_page_must_draw_what_the_study_page_draws() -> None:
     obs = observation()
-    obs["dom"]["sections"][0]["units"].pop(2)
-    assert "section 1 'Overview': 3 parts printed, expected 4" in failing(obs)["sections-and-blocks"]
+    obs["dom"]["exhibits"][0], obs["dom"]["exhibits"][1] = obs["dom"]["exhibits"][1], obs["dom"]["exhibits"][0]
+    assert "charts and tables differ, first at #1: study page 'Close', print page 'All rows'" in failing(obs)["dashboard-match"]
     obs = observation()
-    obs["dom"]["sections"][0]["units"][0]["block"]["figure"]["image"]["sha256"] = "00"
-    obs["dom"]["sections"][0]["units"][0]["heading"]["text"] = "Other"
-    detail = failing(obs)["sections-and-blocks"]
-    assert "different image" in detail and "heading 'Other'" in detail
+    obs["dom"]["headings"] = ["Rows", "Overview"]
+    obs["dom"]["metric_groups"] = ["Annual return"]
+    detail = failing(obs)["dashboard-match"]
+    assert "section headings differ" in detail and "summary metric groups differ" in detail
+    # The study page folds a long briefing; the print page shows every link, and must keep the shown ones.
     obs = observation()
-    obs["dom"]["sections"].pop()
-    assert "1 sections printed, the export has 2" in failing(obs)["sections-and-blocks"]
+    obs["dashboard"]["links"] = [["Fed", "https://www.federalreserve.gov/"]]
+    assert "1 of the study page's links are not printed" in failing(obs)["dashboard-match"]
+    obs["dom"]["links"] = [["Fed", "https://www.federalreserve.gov/"], ["BLS", "https://www.bls.gov/"]]
+    result = next(r for r in checks.evaluate(obs, FIXTURE, FORMATS, PROFILE) if r.check == "dashboard-match")
+    assert result.status == "pass" and "1 more links print" in result.notes[0]
+
+
+def test_the_export_data_must_have_what_the_dashboard_draws() -> None:
+    obs = observation()
+    obs["export"]["sections"][0]["blocks"].append({"kind": "chart", "id": "x", "title": "Extra", "image": IMAGE, "width": 720, "height": 400, "legend": [], "notes": []})
+    assert "charts or tables in the data but not drawn in order: ['Extra']" in failing(obs)["export-matches-dashboard"]
+    obs = observation()
+    obs["export"]["sections"][1]["blocks"].pop(0)
+    assert "drawn but not in the export data: ['All rows']" in failing(obs)["export-matches-dashboard"]
+    obs = observation()
+    obs["export"]["sections"].pop(1)
+    assert "sections with charts or tables left out of the data: ['Rows']" in failing(obs)["export-matches-dashboard"]
+    # Cards are metrics in the data; a drawn card table needn't be a chart or table there.
+    cards = observation()
+    headline = {"title": "Headline", "section": "Rows", "panels": [], "canvases": 0, "tables": [], "cards": 1, "text": ""}
+    cards["dom"]["exhibits"].append(headline)
+    cards["dashboard"]["exhibits"].append(copy.deepcopy(headline))
+    assert statuses(cards)["export-matches-dashboard"] == "pass"
+
+
+def test_a_split_chart_is_its_panels_in_the_data_and_on_the_page() -> None:
+    obs = observation()
+    panels = [{"title": "SPY", "canvases": 1}, {"title": "QQQ", "canvases": 1}]
+    for page in (obs["dom"], obs["dashboard"]):
+        page["exhibits"][0] = {**page["exhibits"][0], "panels": copy.deepcopy(panels), "canvases": 0}
+    chart = obs["export"]["sections"][0]["blocks"][1]
+    obs["export"]["sections"][0]["blocks"][1:2] = [{**chart, "title": "Close · SPY"}, {**chart, "title": "Close · QQQ"}]
+    obs["images"].append(dict(obs["images"][0]))
+    obs["canvases"] = [{**CANVAS, "title": "SPY"}, {**CANVAS, "index": 1, "title": "QQQ"}]
+    obs["themes"]["dark"]["canvases"] = copy.deepcopy(obs["canvases"])
+    result = statuses(obs)
+    assert result["export-matches-dashboard"] == "pass" and result["charts-drawn"] == "pass"
+
+
+def test_controls_or_unfinished_drawing_on_the_print_page_fail() -> None:
+    obs = observation()
+    obs["dom"]["controls"] = ["Download PNG", "Enlarge chart"]
+    obs["dom"]["pending"] = 1
+    detail = failing(obs)["print-shows-no-controls"]
+    assert "2 controls print" in detail and "1 exhibits were still drawing" in detail
 
 
 def test_blank_or_missing_chart_images_fail() -> None:
@@ -455,25 +538,39 @@ def test_blank_or_missing_chart_images_fail() -> None:
     assert "'Close' is blank" in failing(obs)["chart-images"]
     obs = observation()
     obs["export"]["sections"][1]["blocks"][1] |= {"id": "Prices:c2", "message": checks.CHART_FAILED}
-    obs["dom"]["sections"][1]["units"][1]["block"]["figure"]["message"] = checks.CHART_FAILED
     assert "has no image" in failing(obs)["chart-images"]
+    obs = observation()
+    obs["images"][0]["natural_width"] = 1200
+    assert "'Close' is 1200px wide, not 1440" in failing(obs)["chart-images"]
+
+
+def test_blank_or_missing_drawn_charts_fail() -> None:
+    obs = observation()
+    obs["canvases"][0] |= {"distinct_colors": 1, "non_background": 0.0}
+    assert "1 drawn charts are blank" in failing(obs)["charts-drawn"]
+    obs = observation()
+    obs["canvases"] = []
+    obs["themes"]["dark"]["canvases"] = []
+    assert "0 charts drawn, the data has images of 1" in failing(obs)["charts-drawn"]
 
 
 def test_overflowing_cells_and_tables_past_the_page_fail() -> None:
     obs = observation()
     obs["overflow"]["Letter"][0] |= {"overflowing_cells": 2, "examples": [{"row": 3, "column": 1, "text": "1,234,567,890", "overflow_px": 14}]}
     obs["overflow"]["A4"][0] |= {"past_page_px": 40}
+    obs["charts_fit"]["A4"][0]["past_page_px"] = 23
     detail = failing(obs)["table-cells-fit"]
     assert "Letter: 'All rows' has 2 cells past their column" in detail and "A4: 'All rows' runs 40px past the page" in detail
+    assert "A4: 1 charts run past the page, e.g. 'Close' by 23px" in detail
 
 
 def test_long_tables_need_the_limit_line_and_short_ones_must_not_have_it() -> None:
     obs = observation()
-    obs["dom"]["sections"][1]["units"][0]["block"]["ps"] = []
+    obs["dom"]["exhibits"][1]["tables"][0]["limit_line"] = None
     assert "has no limit line 'Showing 200 of 250 rows." in failing(obs)["row-limit"]
     obs = observation()
     obs["export"]["sections"][1]["blocks"][0]["rows"] = ROWS[:150]
-    obs["dom"]["sections"][1]["units"][0]["block"]["tables"][0]["body_rows"] = 150
+    obs["dom"]["exhibits"][1]["tables"][0]["body_rows"] = 150
     detail = failing(obs)
     assert "has a limit line with only 150 rows" in detail["row-limit"]
     assert "no exported table has 201+ rows" in detail["fixture-shape"]
@@ -489,9 +586,12 @@ def test_usage_limit_notices_must_match_backend_and_print() -> None:
     notice = {"kind": "notice", "reason": "usage_limit", "text": checks.USAGE_LIMIT_NOTICE}
     obs["export"]["notices"] = [notice]
     obs["dom"]["notices"] = [checks.USAGE_LIMIT_NOTICE]
+    obs["article_text"] += "\n" + checks.USAGE_LIMIT_NOTICE
     assert statuses(obs, run=skipped)["ai-text-notices"] == "pass"
     obs["dom"]["notices"] = []
-    assert "page notices []" in failing(obs, skipped)["ai-text-notices"]
+    assert "notices under the cover []" in failing(obs, skipped)["ai-text-notices"]
+    obs["article_text"] = "Election returns"
+    assert "is in the data but not printed" in failing(obs, skipped)["ai-text-notices"]
 
 
 def test_cover_title_and_pdf_size_are_checked() -> None:
@@ -515,7 +615,7 @@ def test_a_run_without_a_dashboard_offering_a_cover_only_pdf_fails() -> None:
     empty = run_profile(RUN, name="Text answer", categories=[])
     obs = observation()
     obs["export"]["sections"] = []
-    obs["dom"]["sections"] = []
+    obs["dom"]["headings"], obs["dom"]["exhibits"] = [], []
     result = {r.check: r for r in checks.evaluate(obs, NO_DASHBOARD, FORMATS, empty)}
     assert result["export-menu"].status == "fail" and "Export offers PDF" in result["export-menu"].detail
     nothing = result["nothing-to-print"]
@@ -556,14 +656,20 @@ NAMES = [f"C{i}" for i in range(1, 25)]
 
 
 def part(label: str | None, headers: list[str], rows: int = 6, limit: str | None = None) -> dict:
-    return {"part": {"title": "Forecasts", "label": label, "limit_line": limit}, "header_cells": len(headers), "headers": headers, "body_rows": rows}
+    return table_part(label, headers, rows, limit)
+
+
+def as_printed(parts: list[dict]) -> list[dict]:
+    """Parts as `_table_parts_mismatch` reads them: each with its table's title and label."""
+    return [{**p, "part": {"title": "Forecasts", "label": p["label"]}} for p in parts]
 
 
 def wide_observation(parts: list[dict], rows: int = 6) -> dict:
     obs = observation()
     table = {"kind": "table", "id": "A:1", "title": "Forecasts", "columns": [{"id": n, "name": n, "numeric": True} for n in NAMES], "rows": [NAMES] * rows}
     obs["export"]["sections"][1]["blocks"][0] = table
-    obs["dom"]["sections"][1]["units"][0]["block"] = {"tag": "div", "text": "Forecasts", "h4": ["Forecasts"] * len(parts), "ps": [], "tables": parts}
+    for page in (obs["dom"], obs["dashboard"]):
+        page["exhibits"][1] = {**page["exhibits"][1], "title": "Forecasts", "tables": copy.deepcopy(parts)}
     return obs
 
 
@@ -578,10 +684,10 @@ GOOD_PARTS = [
 def test_a_wide_table_printed_in_column_parts_matches_its_json() -> None:
     obs = wide_observation(copy.deepcopy(GOOD_PARTS))
     result = {r.check: r for r in checks.evaluate(obs, FIXTURE, FORMATS, PROFILE)}
-    assert result["sections-and-blocks"].status == "pass"
-    assert "1 wide tables printed in 4 column parts" in result["sections-and-blocks"].detail
+    assert result["row-limit"].status == "pass", result["row-limit"].detail
+    assert "1 wide tables printed in 4 column parts" in result["row-limit"].detail
     single = [part("Column 9 of 9", ["C1", "C9"])]
-    assert checks._table_parts_mismatch({"title": "Forecasts", "columns": [{"name": n} for n in NAMES[:9]], "rows": [[]] * 6}, [part("Columns 1–8 of 9", NAMES[:8]), *single]) is None
+    assert checks._table_parts_mismatch({"title": "Forecasts", "columns": [{"name": n} for n in NAMES[:9]], "rows": [[]] * 6}, as_printed([part("Columns 1–8 of 9", NAMES[:8]), *single])) is None
 
 
 @pytest.mark.parametrize(
@@ -589,22 +695,22 @@ def test_a_wide_table_printed_in_column_parts_matches_its_json() -> None:
     [
         (lambda parts: parts.pop(2), "parts show columns"),
         (lambda parts: parts[1].update(headers=NAMES[8:15]), "part 'Columns 9–15 of 24' has columns"),
-        (lambda parts: parts[1]["part"].update(label=None), "part 2 has no 'Columns a–b of 24' label"),
+        (lambda parts: parts[1].update(label=None), "part 2 has no 'Columns a–b of 24' label"),
         (lambda parts: parts[3].update(body_rows=5), "prints 5 rows, expected 6"),
-        (lambda parts: parts[0]["part"].update(label="Columns 1–8 of 25"), "doesn't fit its 24 columns"),
+        (lambda parts: parts[0].update(label="Columns 1–8 of 25"), "doesn't fit its 24 columns"),
     ],
 )
 def test_column_parts_must_cover_every_column_with_the_row_label(change, message: str) -> None:  # noqa: ANN001
     parts = copy.deepcopy(GOOD_PARTS)
     change(parts)
-    assert message in failing(wide_observation(parts))["sections-and-blocks"]
+    assert message in failing(wide_observation(parts))["row-limit"]
 
 
 def test_every_column_part_of_a_long_table_carries_the_limit_line() -> None:
     line = "Showing 200 of 250 rows. The Markdown export has every row."
-    parts = [part(p["part"]["label"], p["headers"], rows=200, limit=line) for p in GOOD_PARTS]
+    parts = [part(p["label"], p["headers"], rows=200, limit=line) for p in GOOD_PARTS]
     assert statuses(wide_observation(parts, rows=250))["row-limit"] == "pass"
-    parts[2]["part"]["limit_line"] = None
+    parts[2]["limit_line"] = None
     assert "(Columns 16–22 of 24) has no limit line" in failing(wide_observation(parts, rows=250))["row-limit"]
 
 
@@ -823,13 +929,13 @@ BALANCED_PARTS = [
 
 def test_balanced_column_parts_with_own_slice_labels_pass() -> None:
     obs = wide_observation(copy.deepcopy(BALANCED_PARTS))
-    assert statuses(obs)["sections-and-blocks"] == "pass"
+    assert statuses(obs)["row-limit"] == "pass"
     ten = [{"name": n} for n in NAMES[:10]]
     halves = [part("Columns 1–6 of 10", NAMES[:6]), part("Columns 7–10 of 10", ["C1", *NAMES[6:10]])]
-    assert checks._table_parts_mismatch({"title": "Forecasts", "columns": ten, "rows": [[]] * 6}, halves) is None
+    assert checks._table_parts_mismatch({"title": "Forecasts", "columns": ten, "rows": [[]] * 6}, as_printed(halves)) is None
     gap = copy.deepcopy(BALANCED_PARTS)
-    gap[2]["part"]["label"], gap[2]["headers"] = "Columns 15–19 of 24", ["C1", *NAMES[14:19]]
-    assert "parts show columns" in failing(wide_observation(gap))["sections-and-blocks"]
+    gap[2]["label"], gap[2]["headers"] = "Columns 15–19 of 24", ["C1", *NAMES[14:19]]
+    assert "parts show columns" in failing(wide_observation(gap))["row-limit"]
 
 
 MONTE_CARLO = Fixture(
@@ -853,9 +959,9 @@ def failed_text_run() -> Profile:
 
 def unavailable_observation() -> dict:
     obs = observation()
+    # The data has one notice for the run; the print page says it where the text would have been.
     obs["export"]["notices"] = [{"kind": "notice", "reason": "unavailable", "text": checks.AI_TEXT_UNAVAILABLE_NOTICE}]
-    obs["dom"]["notices"] = [checks.AI_TEXT_UNAVAILABLE_NOTICE]
-    obs["article_text"] = "Election returns\nAI summary not available for this run.\nOverview"
+    obs["article_text"] = "Election returns\nOverview\nAI summary not available for this run."
     obs["pdf_text"] = "Election returns AI summary not available for this run."
     return obs
 
@@ -891,7 +997,8 @@ def test_a_leaked_backend_reason_or_a_missing_or_doubled_notice_fails() -> None:
 def test_an_expected_section_without_tables_fails() -> None:
     obs = unavailable_observation()
     obs["export"]["sections"][1]["blocks"] = [b for b in obs["export"]["sections"][1]["blocks"] if b["kind"] != "table"]
-    obs["dom"]["sections"][1]["units"].pop(0)
+    obs["dom"]["exhibits"].pop(1)
+    obs["dashboard"]["exhibits"].pop(1)
     detail = {r.check: r.detail for r in checks.evaluate(obs, MONTE_CARLO, FORMATS, failed_text_run()) if r.status == "fail"}
     assert "section 'Rows' exports 0 tables with rows and prints 0" in detail["fixture-expectations"]
 
@@ -944,8 +1051,8 @@ class FakeExports:
         self.post, self.reads, self.delete_status = post, list(reads or []), delete
         self.calls: list[str] = []
 
-    def create(self, run_id: str, paper: str = "a4") -> server_pdf.Answer:
-        self.calls.append(f"POST {paper}")
+    def create(self, run_id: str, paper: str = "a4", fmt: str = "pdf", theme: str = "light") -> server_pdf.Answer:
+        self.calls.append(f"POST {paper}" if fmt == "pdf" and theme == "light" else f"POST {fmt} {theme}")
         return self.post
 
     def get(self, export_id: str) -> server_pdf.Answer:
@@ -993,10 +1100,11 @@ def fetched(data: bytes = PDF_BYTES, **info: object):  # noqa: ANN201
     return fetch
 
 
-def made(tmp_path: Path, exports: FakeExports, fetch=None, text: str | None = "text") -> dict:  # noqa: ANN001
+def made(tmp_path: Path, exports: FakeExports, fetch=None, text: str | None = "text", corner=None, **options: str) -> dict:  # noqa: ANN001
     clock = Clock()
     return server_pdf.export_run(
-        exports, RUN, tmp_path, clock=clock, sleep=clock.sleep, fetch=fetch or fetched(), text=lambda _path: text
+        exports, RUN, tmp_path, clock=clock, sleep=clock.sleep, fetch=fetch or fetched(), text=lambda _path: text,
+        corner=lambda _path: corner, **options,
     )
 
 
@@ -1216,3 +1324,121 @@ def test_the_report_lists_server_pdf_results_and_the_cost_stays_honest() -> None
     assert "| pdf-server | skip |" in text and "| pdf-server-text | skip |" in text
     assert "| long-table | pdf-server | skip | server export not deployed (POST 404 'Not found') |" in text
     assert "creates no run." in text
+
+
+# --- ENG-3313: themes, and Markdown and HTML made on the server -------------------------------
+
+import io  # noqa: E402
+import zipfile  # noqa: E402
+
+from tools.export_e2e.browser import ppm_facts  # noqa: E402
+
+
+def test_each_theme_prints_to_the_page_edge_with_the_same_charts() -> None:
+    result = next(r for r in checks.evaluate(observation(), FIXTURE, FORMATS, PROFILE) if r.check == "export-themes")
+    assert result.status == "pass" and "light, dark" in result.detail
+    light_in_dark = observation()
+    light_in_dark["themes"]["dark"]["dom"]["dark"] = False
+    light_in_dark["themes"]["dark"]["page1_corner"]["corner_rgb"] = [255, 255, 255]
+    detail = failing(light_in_dark)["export-themes"]
+    assert "dark: the page is light" in detail and "dark: page 1's margin is rgb(255, 255, 255)" in detail
+    dark_by_default = observation()
+    dark_by_default["colour"]["html_background"] = "rgb(17, 19, 24)"
+    assert "light: its printed background is rgb(17, 19, 24)" in failing(dark_by_default)["export-themes"]
+    fewer = observation()
+    fewer["themes"]["dark"]["canvases"] = []
+    assert "dark: draws 0 charts, light draws 1" in failing(fewer)["export-themes"]
+    broken = observation()
+    broken["themes"]["dark"] = {"ready": "error", "message": "This export’s read pass has expired."}
+    assert "dark: not ready ('error'" in failing(broken)["export-themes"]
+
+
+def test_a_pdf_page_is_sampled_at_its_margin() -> None:
+    width, height = 2, 2
+    pixels = bytes([17, 19, 24] * (width * height))
+    facts = ppm_facts(b"P6\n2 2\n255\n" + pixels)
+    assert facts == {"corner_rgb": [17, 19, 24], "mean_brightness": 20.0, "size": [2, 2]}
+    assert ppm_facts(b"not an image") is None
+
+
+def test_the_server_pdf_is_in_the_theme_asked_for(tmp_path: Path) -> None:
+    exports = FakeExports(ACCEPTED, [ok(READY)])
+    dark = made(tmp_path, exports, corner={"corner_rgb": [17, 19, 24]}, theme="dark")
+    assert exports.calls[0] == "POST pdf dark" and (tmp_path / "server-export-a4-dark.pdf").exists()
+    assert server_results(server_obs(dark))["pdf-server-theme"].status == "pass"
+    wrong = made(tmp_path, FakeExports(ACCEPTED, [ok(READY)]), corner={"corner_rgb": [245, 246, 248]}, theme="dark")
+    assert "asked for dark: page 1's margin is rgb(245, 246, 248)" in server_results(server_obs(wrong))["pdf-server-theme"].detail
+
+
+def markdown_zip(table_rows: int = 250, key: bool = False, unsafe: bool = False) -> bytes:
+    rows = "\n".join(f"| {i} | {i},000 |" for i in range(table_rows))
+    report = (
+        "# Election returns\n\n## Overview\n\n### Key charts\n\n#### Close\n\n![Close](charts/01-close.png)\n\n"
+        + ("**Key:** Strategy, Benchmark (dashed line)\n\n" if key else "")
+        + "- **A:** 1\n- **B:** 2\n\n- x\n\n#### Method\n\nSome _text_\n\n"
+        + ("[bad](javascript:alert)\n\n" if unsafe else "")
+        + f"## Rows\n\n#### All rows\n\n| A | B |\n| :- | -: |\n{rows}\n\n#### Links\n\n_{checks.GRAPH_MESSAGE}_\n"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("report.md", report)
+        archive.writestr("charts/01-close.png", b"\x89PNG")
+    return buffer.getvalue()
+
+
+def html_file(theme: str = "light", rows: int = 250, extra: str = "") -> bytes:
+    body = "".join(f"<tr><td>{i}</td><td>{i},000</td></tr>" for i in range(rows))
+    return (
+        f'<!doctype html><html lang="en" data-theme="{theme}"><head></head><body><main><h2>Overview</h2>'
+        '<figure><img src="data:image/png;base64,AA" alt="Close"></figure><ul class="briefing marker-dot"><li>x</li></ul>'
+        f"<h2>Rows</h2><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody>{body}</tbody></table>{extra}</main></body></html>"
+    ).encode()
+
+
+def files_obs(tmp_path: Path, markdown: bytes, html: bytes, theme: str = "light") -> dict:
+    obs = observation()
+    obs["server_exports"] = {
+        "markdown": made(tmp_path, FakeExports(ACCEPTED, [ok(READY)]), fetch=fetched(markdown), fmt="markdown"),
+        "html": made(tmp_path, FakeExports(ACCEPTED, [ok(READY)]), fetch=fetched(html), fmt="html", theme=theme),
+    }
+    return obs
+
+
+def file_results(obs: dict) -> dict[str, checks.Result]:
+    return {r.check: r for r in checks.evaluate(obs, FIXTURE, FORMATS, PROFILE) if r.check in ("markdown-server", "html-server")}
+
+
+def test_markdown_and_html_made_on_the_server_keep_every_row_and_load_nothing(tmp_path: Path) -> None:
+    results = file_results(files_obs(tmp_path, markdown_zip(), html_file()))
+    assert results["markdown-server"].status == "pass", results["markdown-server"].detail
+    assert results["html-server"].status == "pass", results["html-server"].detail
+    assert (tmp_path / "server-export.zip").exists() and (tmp_path / "server-export.html").exists()
+    assert "252 table lines" in results["markdown-server"].detail and "251 table rows" in results["html-server"].detail
+
+
+def test_lost_rows_keys_markers_or_active_content_fail(tmp_path: Path) -> None:
+    obs = files_obs(
+        tmp_path,
+        markdown_zip(table_rows=200, unsafe=True),
+        html_file(theme="dark", rows=200, extra='<script>x</script><img src="https://evil.example/x.png"><a href="http://x.example/">x</a>'),
+    )
+    results = file_results(obs)
+    markdown, html = results["markdown-server"].detail, results["html-server"].detail
+    assert "202 table lines, the data's tables need 252 (every row)" in markdown and "javascript: link" in markdown
+    assert "shown 'dark', asked for 'light'" in html and "201 table rows" in html
+    assert "1 scripts" in html and "1 external loads" in html and "without an http(s) address or noopener" in html
+    keyed = observation()
+    keyed["export"]["sections"][0]["blocks"][1]["legend"] = [{"name": "Strategy", "color": "#0079fe"}, {"name": "Benchmark", "color": "#596070", "style": "dashed"}]
+    keyed["server_exports"] = files_obs(tmp_path, markdown_zip(), html_file())["server_exports"]
+    assert "0 Key lines, the data has 1 keyed charts" in file_results(keyed)["markdown-server"].detail
+    checked = observation()
+    checked["export"]["sections"][0]["blocks"][3]["marker"] = "Check"
+    checked["server_exports"] = files_obs(tmp_path, markdown_zip(key=False), html_file())["server_exports"]
+    found = file_results(checked)
+    assert "briefing markers lost: 0 checked of 1" in found["markdown-server"].detail
+    assert "briefing markers ['dot'], the data has ['check']" in found["html-server"].detail
+
+
+def test_formats_not_asked_for_are_skipped() -> None:
+    results = {r.check: r for r in checks.evaluate({**observation(), "server_exports": {}}, FIXTURE, FORMATS, PROFILE)}
+    assert results["markdown-server"].status == "skip" and "--server-formats" in results["markdown-server"].detail

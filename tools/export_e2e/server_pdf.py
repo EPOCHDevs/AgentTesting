@@ -11,7 +11,10 @@ Each function returns a JSON-serializable observation; `checks` judges it.
 
 from __future__ import annotations
 
+import io
+import re
 import time
+import zipfile
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -19,7 +22,7 @@ from pathlib import Path
 
 import httpx
 
-from .browser import pdf_pages, pdf_text, withhold_urls  # noqa: F401 — the runner withholds URLs with it.
+from .browser import pdf_corner, pdf_pages, pdf_text, withhold_urls  # noqa: F401 — the runner withholds URLs with it.
 
 EXPORTS_PATH = "/api/v1/platform/exports"
 POLL_INTERVAL_S = 2.0
@@ -87,8 +90,10 @@ class Exports:
         except httpx.HTTPError as error:  # Its message can carry the URL: keep the type only.
             return Answer(0, error=type(error).__name__)
 
-    def create(self, run_id: str, paper: str = "a4") -> Answer:
-        return self._call("POST", EXPORTS_PATH, json={"execution_id": run_id, "format": "pdf", "paper": paper})
+    def create(self, run_id: str, paper: str = "a4", fmt: str = "pdf", theme: str = "light") -> Answer:
+        return self._call(
+            "POST", EXPORTS_PATH, json={"execution_id": run_id, "format": fmt, "paper": paper, "theme": theme}
+        )
 
     def get(self, export_id: str) -> Answer:
         return self._call("GET", f"{EXPORTS_PATH}/{export_id}")
@@ -180,22 +185,83 @@ def pdf_facts(data: bytes) -> dict[str, object]:
     return {"pdf_header": data[:5] == b"%PDF-", "pages": pdf_pages(data), "bytes": len(data)}
 
 
+KEY_LINE = re.compile(r"^\*\*Key:\*\* ", re.MULTILINE)
+
+
+def markdown_facts(data: bytes) -> dict[str, object]:
+    """What a Markdown export (.zip) holds: report.md's headings, table lines, chart keys, briefing
+    markers, image references and links; and its chart files."""
+    facts: dict[str, object] = {"bytes": len(data), "zip": data[:2] == b"PK"}
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = archive.namelist()
+            report = archive.read("report.md").decode() if "report.md" in names else ""
+    except (zipfile.BadZipFile, KeyError, UnicodeDecodeError) as error:
+        facts["error"] = type(error).__name__
+        return facts
+    lines = report.splitlines()
+    facts.update(
+        names=names,
+        charts=[name for name in names if name.startswith("charts/") and name.endswith(".png")],
+        sections=[line[3:].strip() for line in lines if line.startswith("## ")],
+        table_lines=sum(1 for line in lines if line.startswith("|")),
+        key_lines=len(KEY_LINE.findall(report)),
+        checked_items=sum(1 for line in lines if re.match(r"^[-*] \[x\] ", line)),
+        dash_lines=sum(1 for line in lines if line.startswith("– ")),
+        images=re.findall(r"!\[[^\]]*\]\(([^)]+)\)", report),
+        links=re.findall(r"\]\((https?://[^)\s]+)\)", report),
+        unsafe="javascript:" in report.lower(),
+    )
+    return facts
+
+
+def html_facts(data: bytes) -> dict[str, object]:
+    """What an HTML export holds: its theme, embedded images, table rows, links and anything that
+    would run or load on opening it."""
+    text = data.decode(errors="replace")
+    anchors = re.findall(r"<a\s[^>]*>", text)
+    return {
+        "bytes": len(data),
+        "doctype": text.lower().startswith("<!doctype html>"),
+        "theme": (re.search(r'<html[^>]*data-theme="(\w+)"', text) or [None, None])[1],
+        "images": len(re.findall(r'<img[^>]+src="data:image/png;base64,', text)),
+        "external_src": len(re.findall(r'\ssrc="(?:https?:|//)', text, re.IGNORECASE)),
+        "scripts": len(re.findall(r"<script[\s>]", text, re.IGNORECASE)),
+        "event_attributes": len(re.findall(r"<[^>]+\son\w+=", text, re.IGNORECASE)),
+        "rows": text.count("<tr>"),
+        "sections": re.findall(r"<h2>([^<]*)</h2>", text),
+        "links": re.findall(r'<a\s[^>]*href="(https?://[^"]+)"', text),
+        "unsafe_links": [a for a in anchors if not re.search(r'href="https?://', a) or "noopener" not in a],
+        "briefing_markers": re.findall(r'<ul class="briefing marker-(\w+)">', text),
+    }
+
+
+FILE_FACTS = {"markdown": markdown_facts, "html": html_facts}
+FILE_NAMES = {"markdown": "server-export.zip", "html": "server-export.html"}
+
+
 def export_run(
     exports: Exports,
     run_id: str,
     out: Path,
     *,
     paper: str = "a4",
+    fmt: str = "pdf",
+    theme: str = "light",
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
     fetch: Callable[[str], tuple[dict[str, object], bytes | None]] = download,
     text: Callable[[Path], str | None] = pdf_text,
+    corner: Callable[[Path], dict[str, object] | None] = pdf_corner,
 ) -> dict[str, object]:
-    """One server PDF of a run: POST, poll, then download, check and keep the file as evidence."""
+    """One server export of a run (a PDF unless `fmt` says Markdown or HTML), in `theme`: POST,
+    poll, then download, check and keep the file as evidence."""
     began = clock()
-    answer = exports.create(run_id, paper)
+    answer = exports.create(run_id, paper, fmt, theme)
     observed: dict[str, object] = {
         "paper": paper,
+        "format": fmt,
+        "theme": theme,
         "post": {**answer.record(), "at_s": round(clock() - began, 1)},
     }
     if answer.status != 202 or answer.body is None:
@@ -210,13 +276,20 @@ def export_run(
     url = final.get("download_url")
     if final.get("state") == "ready" and isinstance(url, str) and url:
         info, data = fetch(url)
-        if data is not None:
+        if data is not None and fmt in FILE_FACTS:
+            info.update(FILE_FACTS[fmt](data))
+            if not info.get("over_limit"):
+                path = out / FILE_NAMES[fmt]
+                path.write_bytes(data)
+                info["path"] = path.name
+        elif data is not None:
             info.update(pdf_facts(data))
             if not info.get("over_limit"):
-                path = out / f"server-export-{paper}.pdf"
+                path = out / (f"server-export-{paper}.pdf" if theme == "light" else f"server-export-{paper}-{theme}.pdf")
                 path.write_bytes(data)
                 info["path"] = path.name
                 observed["text"] = text(path)
+                observed["page1_corner"] = corner(path)
         observed["download"] = info
     return observed
 

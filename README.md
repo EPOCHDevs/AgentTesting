@@ -411,6 +411,7 @@ checks the result in headless Chrome. The fixtures are listed in
 .venv/bin/python -m tools.export_e2e --env dev inventory --refresh      # which runs fit which shape
 .venv/bin/python -m tools.export_e2e recheck ATTEMPT                    # re-judge saved evidence offline
 .venv/bin/python -m tools.export_e2e --env dev run --ui-url http://localhost:3002
+.venv/bin/python -m tools.export_e2e --env dev run --server-formats pdf,markdown,html
 ```
 
 `--ui-url` drives a Terminal on this machine, for example a Vite dev server of an
@@ -424,29 +425,64 @@ browser. Sign in first with `tools.agent_testing --env dev login`. The browser
 gets the cached ID and access tokens in localStorage, under the keys Amplify
 reads, but never the refresh token.
 
-For each fixture the suite opens the study page's Export menu, then the print
-route, and waits for `data-export-ready`. It checks the rendered page against the
-export JSON the page embeds: sections and blocks, chart images, the cover, the
-file name, the 200-row limit, the usage-limit notice, and table cells at A4 and
-Letter widths. It then makes A4 and Letter PDFs. Each format is a check in
-`catalog.json`. A format is skipped while the Export menu doesn't offer it, and
-fails when the menu offers it but the suite has no check for it yet.
+For each fixture the suite opens the study page's Export menu and measures the
+study page's dashboard: its section headings, its charts and tables in order, the
+summary's metric groups and its links. It then opens the print route at A4 width
+and waits for `data-export-ready`. The print page draws the saved run with the
+study page's own components (ENG-3313), so it is measured the same way and
+compared with the dashboard (`dashboard-match`). The suite also checks:
 
-It also asks Platform for each fixture's PDF made on the server
-(`POST /api/v1/platform/exports`, A4), as the signed-in owner, through the API.
-It reads the export every 2 s for up to 2 minutes, downloads a ready file
-without the bearer, and keeps it as `server-export-a4.pdf` (`pdf-server`). It
-then compares the file's section headings and table titles, in order, with the
-browser-print PDF (`pdf-server-text`). A run without a dashboard must be
-refused (422) or fail cleanly as `no_dashboard`. Once per attempt, on the first
-dashboard checked, it cancels a queued export (`pdf-server-cancel`) and clicks
-Export → PDF in the Terminal (`pdf-server-ui`). That check expects "Preparing
-your PDF…" and then a download, or the print layout in a new tab when the server
-refuses. A 404 (route not deployed), a 503 (unavailable) or the hourly limit
-(429) is a skip, not a failure. The suite has one identity, so another owner's
-read is skipped (`pdf-server-other-owner`). Signed download addresses are never
-recorded. Platform allows 20 exports an hour per owner, and a full run asks for
-about 15.
+- the export data the page embeds, which Markdown and HTML are made from: its
+  sections, charts and tables in the dashboard's order (`export-matches-dashboard`),
+  and its chart images, decoded and not blank (`chart-images`);
+- the printed page: no control prints and nothing is still drawing
+  (`print-shows-no-controls`), and every chart is drawn and not blank (`charts-drawn`);
+- the cover, the file name, the usage-limit notice under the cover and the other
+  AI text notices, and the 200-row limit with any wide table's column parts;
+- table cells and charts at A4 and Letter widths under print media;
+- the page in each theme in `--themes` (default `light,dark`; light always):
+  the print page with `&theme=dark`, its PDF printed with backgrounds, and page
+  1's margin sampled with `pdftoppm` (`export-themes`). Each theme is a browser
+  visit, not an export.
+
+It then makes A4 and Letter PDFs. Each format is a check in `catalog.json`. A
+format is skipped while the Export menu doesn't offer it, and fails when the menu
+offers it but the suite has no check for it yet.
+
+It also asks Platform for each fixture's files made on the server
+(`POST /api/v1/platform/exports`), as the signed-in owner, through the API.
+`--server-formats` names the formats (default `pdf`; `pdf,markdown,html` for
+all three) and `--server-theme` their theme (default `light`). It reads each
+export every 2 s for up to 2 minutes and downloads a ready file without the
+bearer.
+
+- PDF (A4): kept as `server-export-a4.pdf` (`server-export-a4-dark.pdf` in dark) (`pdf-server`). Its section headings
+  and table titles are compared, in order, with the browser-print PDF
+  (`pdf-server-text`), and page 1's margin with the theme asked for
+  (`pdf-server-theme`).
+- Markdown: kept as `server-export.zip`. Its `report.md` has the data's sections, every table row, a
+  Key line for each keyed chart, each briefing's markers and its citations as
+  links, and one PNG per chart image (`markdown-server`).
+- HTML: kept as `server-export.html`. It is in the theme asked for, with every table row and chart image, each
+  briefing's markers and citations as links that open with `noopener`; no
+  script, event attribute or external load (`html-server`).
+
+A run without a dashboard must be refused (422) or fail cleanly as
+`no_dashboard`. Once per attempt, on the first dashboard checked, it cancels a
+queued export (`pdf-server-cancel`) and clicks Export → PDF in the Terminal
+(`pdf-server-ui`). That check expects "Preparing your PDF…" and then a download,
+or the print layout in a new tab when the server refuses. A 404 (route not
+deployed), a 503 (unavailable) or the hourly limit (429) is a skip, not a
+failure. The suite has one identity, so another owner's read is skipped
+(`pdf-server-other-owner`). Signed download addresses are never recorded.
+
+Platform allows 20 exports an hour per owner. A full run asks for about 15 with
+the default `pdf`; each format added in `--server-formats` asks for one more per
+dashboard fixture, so run all three with `--only` or spread across hours.
+Exports only work against a deployed environment (dev, prod): a local stack has
+no export renderer, so `--ui-url` checks the print page but the server exports
+come from the environment's Platform. Plan-result exports
+(`/plan-results/{id}/exports`) are not covered yet.
 
 The suite reuses the owner's existing runs where it can. A shape that no
 existing run has comes from a script in `campaigns/export-e2e/scripts`. Those

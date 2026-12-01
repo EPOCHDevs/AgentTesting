@@ -1,6 +1,6 @@
 {
   "campaign_id": "export-e2e",
-  "purpose": "Export every study shape the Epoch Terminal can export, end to end in a signed-in browser, and check the file against the export data the Terminal embeds. No assistant or model call is made or paid for.",
+  "purpose": "Export every study shape the Epoch Terminal can export, end to end in a signed-in browser: the print page is compared with the study page it draws (ENG-3313), in light and dark, and the export data and the server's PDF, Markdown and HTML files are checked against both. No assistant or model call is made or paid for.",
   "formats": [
     {
       "id": "pdf",
@@ -10,17 +10,19 @@
     {
       "id": "markdown",
       "menu_label": "Markdown",
-      "implemented": false,
+      "implemented": true,
       "issues": [
-        "ENG-3031"
+        "ENG-3031",
+        "ENG-3313"
       ]
     },
     {
       "id": "html",
       "menu_label": "HTML",
-      "implemented": false,
+      "implemented": true,
       "issues": [
-        "ENG-3031"
+        "ENG-3031",
+        "ENG-3313"
       ]
     },
     {
