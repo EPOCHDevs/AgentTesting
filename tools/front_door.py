@@ -26,6 +26,12 @@ PLATFORM_PATHS = (
     "/api/v1/space*",
     "/api/v1/models",
     "/api/v1/models/*",
+    # Durable Platform plans and plan-only publication APIs. Native Study APIs stay Native.
+    "/api/v1/study-plans",
+    "/api/v1/study-plans/*",
+    "/api/v1/plan-publications/*",
+    "/api/v1/plan-publication-operations/*",
+    "/api/v1/plan-publication-access-operations/*",
     # PLATFORM_RESEARCH_PATHS: Platform owns the research lifecycle; native
     # execution requests stay on Backend under /api/v1/integration/execution-requests.
     "/api/v1/integration/requests",
