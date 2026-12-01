@@ -68,13 +68,13 @@ def render(summary: Mapping[str, object]) -> str:
             lines.append(f"| {name} | " + " | ".join(row) + " |")
     coverage: Mapping[str, Sequence[Mapping[str, str]]] = summary.get("chart_kinds", {})  # type: ignore[assignment]
     if coverage:
-        lines += ["", "## Chart kinds", "", "| Kind | Printed by | Images |", "|---|---|---|"]
+        lines += ["", "## Chart kinds", "", "| Kind | Printed by | Charts drawn |", "|---|---|---|"]
         for kind, found in coverage.items():
             lines.append(
                 f"| {kind} | "
                 + (", ".join(f["fixture"] for f in found) or "not covered")
                 + " | "
-                + (", ".join(SYMBOL.get(f["images"], f["images"]) for f in found) or "—")
+                + (", ".join(SYMBOL.get(f["charts"], f["charts"]) for f in found) or "—")
                 + " |"
             )
     formats: Mapping[str, str] = summary.get("formats", {})  # type: ignore[assignment]

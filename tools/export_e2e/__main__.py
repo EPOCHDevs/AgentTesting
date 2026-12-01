@@ -5,8 +5,9 @@ Commands:
   inventory  Profile every run the signed-in owner can open (read only).
   prepare    Pin an existing run to each fixture, creating only missing script
              fixtures (research, no model call). Idempotent.
-  run        prepare, then check each fixture's export in headless Chrome and
-             record the attempt under .artifacts/<attempt>/.
+  run        prepare, then check each fixture's export and record the attempt under
+             .artifacts/<attempt>/: the study page in headless Chrome, and the PDF,
+             Markdown and HTML Platform makes of it, compared with that page.
   recheck    Re-judge a recorded attempt's observations offline; writes nothing.
 """
 
@@ -258,7 +259,6 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
         "backend_url": stack.backend_url,
         "started_at": now(),
         "suite_commit": git_commit(),
-        "themes": list(args.themes),
         "server_formats": list(args.server_formats),
         "server_theme": args.server_theme,
         "playwright": metadata.version("playwright"),
@@ -292,7 +292,7 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
             indent=2,
         )
     )
-    terminal = Terminal(stack, headed=args.headed, ready_timeout=args.ready_timeout, ui_url=ui_url)
+    terminal = Terminal(stack, headed=args.headed, ui_url=ui_url)
     summary["chrome"] = terminal.version()
     exports = server_pdf.Exports(backend._request)  # The owner's bearer, as for every Backend read.
     posts: list[dict[str, object]] = []  # Each export the suite asked Platform for, for the cost record.
@@ -314,7 +314,7 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
             out.mkdir(parents=True, exist_ok=True)
             (out / "profile.json").write_text(json.dumps(run.to_json(), indent=1))
             try:
-                obs = terminal.observe(run.run_id, run.study_id, out, formats, args.themes)
+                obs = terminal.observe(run.run_id, run.study_id, out, formats)
             except Exception as error:  # noqa: BLE001 — record and continue with the next fixture.
                 record.update(outcome="error", error=f"{type(error).__name__}: {str(error)[:400]}")
                 (out / "error.txt").write_text(traceback.format_exc())
@@ -327,6 +327,12 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
                     continue
                 print(f"{fixture.id}: asking Platform for its {fmt} ({args.server_theme})…", flush=True)
                 made = guarded(server_pdf.export_run, exports, run.run_id, out, fmt=fmt, theme=args.server_theme)
+                kept = (made.get("download") or {}).get("path")  # type: ignore[union-attr]
+                if fmt != "pdf" and kept:
+                    # The chart images Markdown and HTML embed, decoded and sampled in the browser.
+                    made["download"]["image_stats"] = guarded(  # type: ignore[index]
+                        terminal.image_stats, server_pdf.chart_images(fmt, out / str(kept))
+                    )
                 if fmt == "pdf":
                     obs["server_pdf"] = made
                 else:
@@ -348,10 +354,10 @@ def run_suite(args: argparse.Namespace, stack: Stack, catalog: Catalog) -> int:
             results = checks.evaluate(obs, fixture, catalog.formats, run)
             record["results"] = [r.to_json() for r in results]
             record["outcome"] = checks.outcome(results)
-            record["pages"] = {k: v.get("pages") for k, v in (obs.get("pdf") or {}).items()}  # type: ignore[union-attr]
+            record["pages"] = ((obs.get("server_pdf") or {}).get("download") or {}).get("pages")  # type: ignore[union-attr]
             (out / "result.json").write_text(json.dumps(record, indent=1))
-            images = next((r.status for r in results if r.check == "chart-images"), "skip")
-            observed[fixture.id] = (run, obs, images)
+            drawn = next((r.status for r in results if r.check == "charts-drawn"), "skip")
+            observed[fixture.id] = (run, obs, drawn)
             for name, value in (obs.get("formats") or {}).items():  # type: ignore[union-attr]
                 offered.setdefault(name, set()).add(bool(value.get("offered")))
             print(f"{fixture.id}: {record['outcome']}", flush=True)
@@ -525,24 +531,17 @@ def main() -> None:
                 help="Drive this local Terminal origin (e.g. http://localhost:3002) instead of the "
                 "environment's, with the environment's Backend, sign-in and fixtures",
             )
-            command.add_argument("--ready-timeout", type=float, default=180, help="Seconds to wait for data-export-ready")
-            command.add_argument(
-                "--themes",
-                default="light,dark",
-                help="Themes the print page is opened and printed in (comma-separated; light always). "
-                "Browser only: no export is asked for.",
-            )
             command.add_argument(
                 "--server-formats",
                 default="pdf",
                 help="Formats asked of Platform for each fixture (comma-separated: pdf, markdown, html). "
-                "Each is one export of the owner's 20 an hour.",
+                "Each is one export of the owner's 20 an hour; without pdf the print page isn't checked.",
             )
             command.add_argument(
                 "--server-theme",
                 choices=("light", "dark"),
                 default="light",
-                help="The theme the server exports are drawn in",
+                help="The theme the API's exports are drawn in (Export → PDF in the Terminal uses the reader's)",
             )
     check = sub.add_parser("recheck")
     check.add_argument("attempt")
@@ -550,10 +549,7 @@ def main() -> None:
     if getattr(args, "attempt", None) and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}", args.attempt):
         parser.error("Use a simple attempt name, not a path.")
     if args.command == "run":
-        args.themes = tuple(dict.fromkeys(["light", *(t.strip() for t in args.themes.split(",") if t.strip())]))
         args.server_formats = tuple(dict.fromkeys(f.strip() for f in args.server_formats.split(",") if f.strip()))
-        if set(args.themes) - {"light", "dark"}:
-            parser.error("--themes takes light and dark.")
         if set(args.server_formats) - {"pdf", "markdown", "html"}:
             parser.error("--server-formats takes pdf, markdown and html.")
     catalog = load_catalog(args.catalog)
