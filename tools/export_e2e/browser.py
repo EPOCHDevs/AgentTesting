@@ -199,9 +199,10 @@ class Terminal:
         """Export → PDF on the study page, as a reader clicks it (`checks.check_pdf_server_ui`).
 
         A Terminal with server PDFs shows "Preparing your PDF…", starts the export in the reader's
-        theme and paper and downloads the file when it's ready; where the server refuses (404, 422,
-        503) it opens the print layout in a new tab instead. An earlier build's PDF item is the print
-        layout's link. The download's signed address is never recorded.
+        theme and paper and downloads the file when it's ready; where the server refuses, it says
+        "The export couldn’t be made. Try again." (builds before EpochClientPortal 2557114 opened
+        the print layout in a new tab instead, so a new tab is still recorded). An earlier build's
+        PDF item is the print layout's link. The download's signed address is never recorded.
         """
         observed: dict[str, object] = {"run_id": run_id, "study_id": study_id, "ai_runs": []}
         context = self.context()

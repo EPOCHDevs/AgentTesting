@@ -53,6 +53,12 @@ LIGHT_ABOVE, DARK_BELOW = 160, 80
 
 # Server-made exports (EpochPlatform docs/contracts/exports.md; the Terminal's pdfExport).
 PREPARING_TOAST = "Preparing your PDF…"
+# What the Terminal says for any refused or failed export: since EpochClientPortal 2557114
+# (24 November 2026) it no longer prints in the browser instead.
+EXPORT_FAILED = "The export couldn’t be made. Try again."
+# Platform refuses (422) a run it can't give a read pass, such as one that predates saved study
+# outputs, and the Terminal can no longer print it another way. Accepted for now: ENG-3314.
+REFUSED_RUN = "Platform can't export this run, for example one from before saved study outputs (known limitation, ENG-3314)"
 NOT_DEPLOYED = "server export not deployed"
 UNAVAILABLE = "unavailable"
 LIMIT_REACHED = "hourly export limit reached"
@@ -349,9 +355,21 @@ def check_margins(obs: Mapping[str, object]) -> Result:
     return Result(name, PASS, f"All {margins.get('words')} words print within the page's side margins")
 
 
+def drawn_columns(dom: Mapping[str, object] | None) -> dict[str, int]:
+    """Each table's column count as the study page draws it, by its title. Backend's own count
+    (the profile's visible columns) leaves out columns the Terminal shows."""
+    counts: dict[str, int] = {}
+    for exhibit in _section_exhibits(dom or {}):
+        tables = [t for t in exhibit.get("tables") or [] if isinstance(t, Mapping) and t.get("header_cells")]  # type: ignore[union-attr]
+        if tables:
+            counts.setdefault(flat(exhibit.get("title")), int(tables[0]["header_cells"]))  # type: ignore[call-overload]
+    return counts
+
+
 def check_row_limit(obs: Mapping[str, object], run: Profile | None) -> Result:
-    """A table over 200 rows prints its first 200 and the limit line; a table over 8 columns prints
-    in column parts labelled "Columns a–b of N" that together show every column."""
+    """A table over 200 rows prints its first 200 and the limit line; a table the study page draws
+    with over 8 columns prints in column parts labelled "Columns a–b of N" that together show every
+    column."""
     name = "row-limit"
     text, stop = _pdf_text(obs, name)
     if stop:
@@ -375,10 +393,15 @@ def check_row_limit(obs: Mapping[str, object], run: Profile | None) -> Result:
     for count, labels in found.items():
         if set(labels) != set(printed_column_parts(count)):
             problems.append(f"column parts {sorted(set(labels))} for {count} columns, expected {printed_column_parts(count)}")
-    wide = [t for t in printed if int(t.get("columns") or 0) > PRINT_COLUMN_LIMIT]  # type: ignore[call-overload]
+    drawn = drawn_columns(_dashboard(obs))
+
+    def columns(table: Mapping[str, object]) -> int:
+        return drawn.get(flat(table["title"])) or int(table.get("columns") or 0)  # type: ignore[call-overload]
+
+    wide = [t for t in printed if columns(t) > PRINT_COLUMN_LIMIT]
     for table in wide:
-        if int(table["columns"]) not in found:  # type: ignore[call-overload]
-            problems.append(f"{table['title']!r} has {table['columns']} columns but prints no column parts")
+        if columns(table) not in found:
+            problems.append(f"{table['title']!r} has {columns(table)} columns on the study page but prints no column parts")
     if problems:
         return Result(name, FAIL, "; ".join(problems[:6]))
     rows = f"{len(long)} tables over {PRINT_ROW_LIMIT} rows print the limit line" if long else f"No printed table is over {PRINT_ROW_LIMIT} rows"
@@ -720,7 +743,7 @@ def check_pdf_server(obs: Mapping[str, object], empty: bool, run: Profile | None
             return Result(name, FAIL, f"The run published no dashboard, yet its export ended {final.get('state')} ({reason}): {_timeline(server)}")
         return Result(name, FAIL, f"The run published no dashboard: {_answer(post)}, expected 422 or a no_dashboard failure")
     if status == 422:
-        return Result(name, SKIP, f"Platform can't export this run on the server ({_answer(post)}); the Terminal prints it in the browser")
+        return Result(name, SKIP, f"{REFUSED_RUN} ({_answer(post)})")
     if status != 202:
         return Result(name, FAIL, f"{_answer(post)}, expected 202")
     notes = [f"GET answered {e.get('status') or e.get('error')} at {e.get('at_s')}s" for e in server.get("errors") or []]  # type: ignore[union-attr]
@@ -799,8 +822,9 @@ def check_pdf_server_other_owner(obs: Mapping[str, object]) -> Result:
 
 
 def check_pdf_server_ui(obs: Mapping[str, object]) -> Result:
-    """Export → PDF in the Terminal: "Preparing your PDF…", then the file downloads; or, where the
-    server export isn't live, the print layout opens in a new tab (a skip, not a failure)."""
+    """Export → PDF in the Terminal: "Preparing your PDF…", then the file downloads on the reader's
+    paper. A refused export says "The export couldn’t be made. Try again."; that is a skip only
+    where the service isn't live (404, 503) or the hourly limit is reached (429)."""
     name = "pdf-server-ui"
     ui = obs.get("server_pdf_ui") or {}
     assert isinstance(ui, Mapping)
@@ -838,18 +862,18 @@ def check_pdf_server_ui(obs: Mapping[str, object]) -> Result:
             f"“{PREPARING_TOAST}”, then {got.get('suggested_filename')!r} downloaded ({got.get('bytes')} bytes, "
             f"{got.get('pages')} {ui.get('paper')} pages in {ui.get('theme')}) after {got.get('at_s')}s",
         )
-    skipped = _not_live(post)
-    fallback = (
-        server_unavailable(post["status"], post["message"])
-        or ("the run can't be exported on the server" if post["status"] == 422 else None)
-    )
-    if fallback and not printed:
-        problems.append(f"after {_answer(post)} the print layout didn't open (popup {popup.get('path')!r})")
-    if problems or not (skipped or fallback):
-        return Result(name, FAIL, "; ".join(problems) or f"{_answer(post)}, expected 202 or a fallback status")
-    if fallback:
-        return Result(name, SKIP, f"{fallback} ({_answer(post)}): “{PREPARING_TOAST}”, then the print layout opened in a new tab")
-    return Result(name, SKIP, f"{LIMIT_REACHED} ({_answer(post)})")
+    if post["status"] == 429:
+        return Result(name, SKIP, f"{LIMIT_REACHED} ({_answer(post)})")
+    if EXPORT_FAILED not in toasts:
+        problems.append(f"after {_answer(post)} the reader wasn't told “{EXPORT_FAILED}” (saw {toasts})")
+    if problems:
+        return Result(name, FAIL, "; ".join(problems))
+    reason = server_unavailable(post["status"], post["message"])
+    if reason:
+        return Result(name, SKIP, f"{reason} ({_answer(post)}): “{PREPARING_TOAST}”, then “{EXPORT_FAILED}”")
+    if post["status"] == 422:
+        return Result(name, SKIP, f"{REFUSED_RUN} ({_answer(post)}): the reader is told “{EXPORT_FAILED}”")
+    return Result(name, FAIL, f"{_answer(post)}, expected 202: the reader is told “{EXPORT_FAILED}”")
 
 
 def _server_file(obs: Mapping[str, object], fmt: str) -> tuple[Mapping[str, object] | None, Result | None]:
@@ -865,6 +889,8 @@ def _server_file(obs: Mapping[str, object], fmt: str) -> tuple[Mapping[str, obje
     skipped = _not_live(post)
     if skipped:
         return None, Result(name, SKIP, skipped.detail)
+    if post.get("status") == 422:
+        return None, Result(name, SKIP, f"{REFUSED_RUN} ({_answer(post)})")
     if post.get("status") != 202:
         return None, Result(name, FAIL, f"{_answer(post)}, expected 202")
     final = made.get("export") or {}
