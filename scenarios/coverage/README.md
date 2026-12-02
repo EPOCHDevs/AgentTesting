@@ -195,12 +195,21 @@ Creating a campaign is offline. Running the cases makes paid model calls and
 needs an authorized budget; the target stack must include the ENG-3326 Backend
 release and EpochAI#1149.
 
-First round, 2 December 2026, on the local stack (campaign
-`futures-local-20261202`, a local ledger): nine of the eleven P1 cases behaved as intended. FU02 set the hedge's change to
-zero on roll bars and counted its carried days without listing them. FU07 asked
-for exchange records instead of the vendor's expiration roll until told to use
-it. Both are addressed by EpochAI#1151 and a Backend guidance follow-up, and
-need a rerun on a stack that has them.
+Rounds on 2 December 2026, on the local stack (campaign
+`futures-local-20261202`, a local ledger):
+
+- First round, EpochBackend#974 and EpochAI#1149: nine of the eleven P1 cases
+  behaved as intended. FU02 set the hedge's change to zero on roll bars and
+  counted its carried days without listing them. FU07 asked for exchange
+  records instead of the vendor's expiration roll until told to use it.
+- Second round, with EpochBackend#975 and EpochAI#1151 added: FU02 and FU07
+  pass unprompted. FU02 reads the hedge's change from the difference-adjusted
+  series and lists the seven carried days by date. FU07 ends each of 72
+  contracts on the bar before the vendor's roll.
+
+All eleven verdicts await an independent reviewer. Two attempts ended on
+defects outside futures: a model-provider overload with no retry, and a
+catalogue 404 after the model mistyped a search session id.
 
 ## The loop
 
