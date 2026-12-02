@@ -190,11 +190,13 @@ def drawn_titles(dom: Mapping[str, object], with_cards: bool = True) -> list[str
 
 
 def drawn_charts(dom: Mapping[str, object]) -> int:
-    """How many charts the study page draws: each chart, or each panel of a split one."""
+    """How many charts the study page draws: each chart, or each panel of a split one. Every panel
+    of a split chart is a chart, drawn yet or not: the page mounts a panel's canvas only as it
+    nears view, so a count of canvases can miss some and let a file with fewer charts pass."""
     count = 0
     for exhibit in _section_exhibits(dom):
         panels = [p for p in exhibit.get("panels") or [] if isinstance(p, Mapping)]  # type: ignore[union-attr]
-        count += sum(1 for p in panels if p.get("canvases")) if panels else int(bool(exhibit.get("canvases")))
+        count += len(panels) if panels else int(bool(exhibit.get("canvases")))
     return count
 
 
