@@ -466,14 +466,18 @@ bearer.
   twice their pixels (`chart-images`).
 
 A run without a dashboard must be refused (422) or fail cleanly as
-`no_dashboard`. Once per attempt, on the first dashboard checked, it cancels a
-queued export (`pdf-server-cancel`) and clicks Export → PDF in the Terminal
-(`pdf-server-ui`). That check expects "Preparing your PDF…" and then a download
-on the reader's paper (Letter for the suite's `en-US` browser), or the print
-layout in a new tab when the server refuses. That PDF is in the reader's theme
-(the Terminal's default, dark), so with the API's light one `export-themes`
-checks both themes to page 1's margin. A 404 (route not deployed), a 503
-(unavailable) or the hourly limit (429) is a skip, not a failure. The suite has
+`no_dashboard`. A run with a dashboard that Platform refuses (422, for example
+one that predates saved study outputs) is a skip naming the known limitation:
+the Terminal no longer prints in the browser instead, so its reader can't get a
+PDF ([ENG-3314](https://linear.app/epoch-inc/issue/ENG-3314)). Once per attempt, on the
+first dashboard checked, it cancels a queued export (`pdf-server-cancel`) and
+clicks Export → PDF in the Terminal (`pdf-server-ui`). That check expects
+"Preparing your PDF…" and then a download on the reader's paper (Letter for the
+suite's `en-US` browser), or "The export couldn’t be made. Try again." when
+Platform refuses. That PDF is in the reader's theme (the Terminal's default,
+dark), so with the API's light one `export-themes` checks both themes to page
+1's margin. A 404 (route not deployed), a 503 (unavailable) or the hourly limit
+(429) is a skip, not a failure. The suite has
 one identity, so another owner's read is skipped (`pdf-server-other-owner`).
 Signed download addresses are never recorded.
 

@@ -513,10 +513,21 @@ def test_long_and_wide_tables_print_the_limit_line_and_every_column_part() -> No
     whole = PDF_TEXT
     for label in WIDE_PARTS:
         whole = whole.replace(label, "")
-    assert "'Wide' has 24 columns but prints no column parts" in failing(with_text(whole))["row-limit"]
+    assert "'Wide' has 24 columns on the study page but prints no column parts" in failing(with_text(whole))["row-limit"]
     short = copy.deepcopy(PROFILE)
     short.tables = [t | {"rows": 6} for t in short.tables if t.get("rows") is not None]
     assert "limit lines for [250] rows" in failing(observation(), run=short)["row-limit"]
+
+
+def test_column_parts_follow_the_columns_the_study_page_draws() -> None:
+    # Backend counts 9 visible columns; the study page draws 10, and so does the PDF, in two parts.
+    obs = with_text(PDF_TEXT + "Ten\nColumns 1–6 of 10\nColumns 7–10 of 10\n")
+    obs["dashboard"]["exhibits"].append({"title": "Ten", "section": "Rows", "panels": [], "canvases": 0, "tables": [{"header_cells": 10, "body_rows": 4}], "cards": 0})
+    run = copy.deepcopy(PROFILE)
+    run.tables.append({"category": "Rows", "title": "Ten", "flavor": "Detailed", "columns": 9, "rows": 4})
+    assert statuses(obs, run=run)["row-limit"] == "pass"
+    obs["server_pdf"]["download"]["text"] = PDF_TEXT + "Ten\n"
+    assert "'Ten' has 10 columns on the study page but prints no column parts" in failing(obs, run=run)["row-limit"]
 
 
 def test_ai_text_notices_are_printed_as_backend_recorded_them() -> None:
@@ -928,8 +939,10 @@ def test_a_service_that_isnt_live_is_a_skip_not_a_failure(tmp_path: Path, post: 
 def test_platform_not_finding_the_owners_run_or_an_unexpected_answer_fails(tmp_path: Path) -> None:
     assert server_results(server_obs(made(tmp_path, FakeExports(server_pdf.Answer(404, message="Run not found")))))["pdf-server"].status == "fail"
     assert server_results(server_obs(made(tmp_path, FakeExports(server_pdf.Answer(409, message="The run hasn't completed")))))["pdf-server"].status == "fail"
+    # A run Platform can't give a read pass (one that predates saved study outputs) has no way to a
+    # PDF: a known limitation (ENG-3314), so a skip that names it.
     refused = server_results(server_obs(made(tmp_path, FakeExports(server_pdf.Answer(422, message="This run can't be exported on the server")))))
-    assert refused["pdf-server"].status == "skip" and "prints it in the browser" in refused["pdf-server"].detail
+    assert refused["pdf-server"].status == "skip" and "known limitation, ENG-3314" in refused["pdf-server"].detail
 
 
 def test_a_slow_failed_or_wrong_server_pdf_fails(tmp_path: Path) -> None:
@@ -991,6 +1004,7 @@ def test_another_owners_read_is_skipped_without_a_second_identity() -> None:
 
 
 PREPARING = [{"text": checks.PREPARING_TOAST, "at_ms": 40}]
+REFUSED = [*PREPARING, {"text": checks.EXPORT_FAILED, "at_ms": 300}]
 PRINT_TAB = {"path": f"/print/studies/{STUDY}", "run": RUN}
 LETTER = [0, 0, 612.0, 792.0]
 DOWNLOADED = {"suggested_filename": FILE_NAME, "bytes": 900, "pdf_header": True, "pages": 3, "media_box": LETTER, "at_s": 9.1}
@@ -1001,11 +1015,13 @@ DOWNLOADED = {"suggested_filename": FILE_NAME, "bytes": 900, "pdf_header": True,
     [
         ({"build": "print-link", "popup": PRINT_TAB, "toasts": []}, "skip", "server export not deployed: this Terminal build has no server PDF"),
         ({"build": "print-link", "popup": {"path": "/studies/x", "run": None}, "toasts": []}, "fail", "not the run's print layout"),
-        ({"build": "server", "post_status": 404, "post_message": "Not found", "popup": PRINT_TAB, "toasts": PREPARING}, "skip", "server export not deployed (POST 404 'Not found'): “Preparing your PDF…”, then the print layout opened"),
-        ({"build": "server", "post_status": 503, "popup": PRINT_TAB, "toasts": PREPARING}, "skip", "unavailable (POST 503)"),
-        ({"build": "server", "post_status": 422, "popup": PRINT_TAB, "toasts": PREPARING}, "skip", "the run can't be exported on the server"),
-        ({"build": "server", "post_status": 404, "toasts": PREPARING}, "fail", "the print layout didn't open"),
-        ({"build": "server", "post_status": 404, "popup": PRINT_TAB, "toasts": []}, "fail", "no “Preparing your PDF…” toast"),
+        ({"build": "server", "post_status": 404, "post_message": "Not found", "toasts": REFUSED}, "skip", "server export not deployed (POST 404 'Not found'): “Preparing your PDF…”, then “The export couldn’t be made. Try again.”"),
+        ({"build": "server", "post_status": 503, "toasts": REFUSED}, "skip", "unavailable (POST 503)"),
+        ({"build": "server", "post_status": 429, "toasts": PREPARING}, "skip", "hourly export limit reached"),
+        ({"build": "server", "post_status": 422, "post_message": "This run can't be exported on the server", "toasts": REFUSED}, "skip", "(known limitation, ENG-3314) (POST 422 \"This run can't be exported on the server\"): the reader is told"),
+        ({"build": "server", "post_status": 400, "toasts": REFUSED}, "fail", "POST 400, expected 202"),
+        ({"build": "server", "post_status": 404, "toasts": PREPARING}, "fail", "the reader wasn't told “The export couldn’t be made. Try again.”"),
+        ({"build": "server", "post_status": 404, "toasts": []}, "fail", "no “Preparing your PDF…” toast"),
         ({"build": "server", "post_status": 202, "paper": "letter", "theme": "dark", "toasts": PREPARING, "waited_s": 130, "download": DOWNLOADED}, "pass", f"then {FILE_NAME!r} downloaded (900 bytes, 3 letter pages in dark)"),
         ({"build": "server", "post_status": 202, "paper": "a4", "theme": "dark", "toasts": PREPARING, "download": DOWNLOADED}, "fail", "the reader asked for a4, but its page is"),
         ({"build": "server", "post_status": 202, "toasts": PREPARING, "waited_s": 130}, "fail", "no download within 130s"),
@@ -1239,6 +1255,15 @@ def test_kept_files_give_their_chart_images_as_data_urls(tmp_path: Path) -> None
     assert server_pdf.chart_images("html", tmp_path / "h.html") == ["data:image/png;base64,AA"] * 3
     assert server_pdf.export_file_name("html", "a4", "dark") == "server-export-dark.html"
     assert server_pdf.export_file_name("pdf", "letter", "light") == "server-export-letter.pdf"
+
+
+def test_a_refused_run_skips_its_markdown_and_html_as_the_known_limitation(tmp_path: Path) -> None:
+    refused = server_pdf.Answer(422, message="This run can't be exported on the server")
+    obs = observation()
+    obs["server_exports"] = {fmt: made(tmp_path, FakeExports(refused), fmt=fmt) for fmt in ("markdown", "html")}
+    results = file_results(obs)
+    assert results["markdown-server"].status == "skip" and "ENG-3314" in results["markdown-server"].detail
+    assert results["html-server"].status == "skip" and results["chart-images"].status == "skip"
 
 
 def test_formats_not_asked_for_are_skipped() -> None:
