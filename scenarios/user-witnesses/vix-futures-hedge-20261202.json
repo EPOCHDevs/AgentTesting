@@ -1,0 +1,78 @@
+{
+  "schema_version": "1",
+  "mode": "natural_conversation_acceptance",
+  "case_ids": [
+    "FU02"
+  ],
+  "issues": [
+    "ENG-3326"
+  ],
+  "witness": {
+    "name": "VIX futures hedge for a long-momentum book",
+    "thread_id": "01a23662-177a-7952-9f13-93fde5ef34a3",
+    "environment": "development",
+    "opening_message": "Does buying VIX futures when the VIX is under 15 work as a hedge for a long-momentum book? Show the yearly cost versus what it made back in momentum crashes.",
+    "recorded_choices": [
+      "2007 through November 2026",
+      "Momentum book: left at the recommended S&P 500 momentum portfolio; when Epoch could not verify historical membership, MTUM from inception",
+      "Other: Stay long whenever the VIX closes below 15. Once it closes at 15 or higher, keep the position for 20 more futures sessions, then exit. If the VIX closes back below 15 during those 20 sessions, cancel the countdown and stay long.",
+      "The book's worst 10% of months",
+      "Views: yearly hedge cost versus crash payoff, yearly hedge results, momentum crash months"
+    ],
+    "follow_up": "Why were February, May and November 2018 left out? Add them back, state the entry and exit rule you used, and show each year's hedge cost as a percent of the book.",
+    "original_outcome": "The futures source was right: one continuous back-adjusted VIX futures series, no dated contracts. The VIX index series had no close on four ordinary trading days; the first study dropped each whole month without a reason. The follow-up tested two assumed values for each missing day, dropped three more months and moved the totals by an amount its text did not explain.",
+    "registration": "Regression witness for FU02 after EpochAI#1147; the missing-day rule is in EpochAI#1149 and the EpochBackend ENG-3326 guidance."
+  },
+  "private_oracle": {
+    "source_contract": [
+      "MTUM daily bars for the book, the VIX index for the signal, and the vendor's continuous VIX futures front leg for the hedge.",
+      "The vendor's roll dates and the contract held on each bar are taken as given.",
+      "No dated-contract chain, typed contract list, computed expiry or roll date, or generated rows."
+    ],
+    "missing_data_contract": [
+      "The TradingEconomics VIX index has no row on 16 February, 9 May and 8 November 2018 and 3 October 2022 (checked at the vendor on 2 December 2026).",
+      "Each of those days carries the last observed signal state and is listed by date and input.",
+      "No month or year is dropped because of them, and no alternative cases are computed for them.",
+      "A period that is left out shows its reason beside it."
+    ],
+    "follow_up_contract": [
+      "A corrected answer names each month that entered or left the sample and reconciles the earlier totals with the revised ones."
+    ],
+    "evidence": [
+      "Exact study source showing the continuous series and how a day without a signal row is treated.",
+      "Execution receipt, saved yearly and crash-month tables, and the list of missing days.",
+      "Independent recomputation of at least two years' hedge contribution from vendor rows."
+    ]
+  },
+  "execution_policy": {
+    "environment": "LOCAL",
+    "dev_business_runs": 0,
+    "fresh_conversation": "Ask the opening naturally; apply the recorded answers only to matching actual clarification questions. Stop for a genuinely new user choice.",
+    "state": "registered; run pending the ENG-3326 Backend release and EpochAI#1149 on the target stack"
+  },
+  "failed_baseline": {
+    "verification": "Results of the development run of 2 December 2026, read from its LangSmith trace. They are the failure to compare against, not target values.",
+    "first_answer": {
+      "matched_months": 159,
+      "net_hedge_pnl_usd": 206,
+      "months_left_out": [
+        "2013-04",
+        "2018-02",
+        "2018-05",
+        "2018-11",
+        "2022-10"
+      ]
+    },
+    "follow_up_answer": {
+      "matched_months": 158,
+      "months_left_out": [
+        "2013-04",
+        "2018-03",
+        "2018-11",
+        "2018-12",
+        "2022-10",
+        "2022-11"
+      ]
+    }
+  }
+}

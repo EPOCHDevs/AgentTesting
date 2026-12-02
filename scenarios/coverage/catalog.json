@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "title": "Whole-product journeys: fresh campaign plan",
-  "scope": "Draft rewritten product journeys. The previous 90 descriptions are replaced; old IDs are provenance leads only. No historical result is imported. One journey does not certify every historical method or variant. AP01–AP08 add API Playground, copied cURL and executed Python notebook journeys for new campaigns; frozen campaigns are not extended or regraded. MC01–MC14 add MCP workflow and response-shape acceptance across protocol, Claude Code and Codex, using existing domain fixtures/oracles rather than duplicating RE/RB study breadth.",
+  "scope": "Draft rewritten product journeys. The previous 90 descriptions are replaced; old IDs are provenance leads only. No historical result is imported. One journey does not certify every historical method or variant. AP01–AP08 add API Playground, copied cURL and executed Python notebook journeys for new campaigns; frozen campaigns are not extended or regraded. MC01–MC14 add MCP workflow and response-shape acceptance across protocol, Claude Code and Codex, using existing domain fixtures/oracles rather than duplicating RE/RB study breadth. FU01–FU20 add futures source choice, roll handling and expiry disclosure, daily and intraday, for the temporary supervisor rule in EpochAI#1147 until ENG-3326 lands.",
   "lanes": [
     "research",
     "ui_ux",
@@ -67,6 +67,12 @@
       "title": "MCP workflows and response shapes",
       "agent_id": "journey-mcp",
       "context": "Exercise useful tasks and breakable workflow/response shapes through the MCP protocol harness, Claude Code and Codex. Use small owned fixtures and existing numerical oracles; research-method breadth stays with RE/RB. Each driver retains its own outcome and target identity."
+    },
+    {
+      "id": "FU",
+      "title": "Futures data and rolls",
+      "agent_id": "journey-futures",
+      "context": "Complete the person’s task and assess research, UI/UX and coordination together."
     }
   ],
   "agents": [
@@ -254,6 +260,11 @@
       "id": "journey-mcp",
       "scope": "MCP tool journeys, response shapes, human decisions, continuity and failure recovery across protocol, Claude Code and Codex drivers",
       "section": "MC"
+    },
+    {
+      "id": "journey-futures",
+      "scope": "Futures source choice, roll handling and expiry limits, daily and intraday",
+      "section": "FU"
     }
   ],
   "cases": [
@@ -1739,6 +1750,538 @@
         "C10",
         "C11"
       ]
+    },
+    {
+      "id": "FU01",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Measure a front-month move across a roll",
+      "journey": "How much did front-month WTI crude fall in the week ending 17 April 2026, in dollars per barrel?",
+      "acceptance": "The vendor's continuous series answers it; no dated-contract chain. The change comes from one contract or an adjusted series, never an unadjusted difference across the roll, and the answer names the contract. Oracle lead from the author guidance: the May contract fell $12.72 while the unadjusted nearest series spanned May and June and showed $13.98; confirm against vendor rows.",
+      "patterns": [
+        "identity",
+        "options"
+      ],
+      "reworked_from": [
+        "RE07"
+      ],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU02",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Hedge with front-month futures held through rolls",
+      "journey": "Does buying VIX futures when the VIX is under 15 work as a hedge for a long-momentum book? Show the yearly cost versus what it made back in momentum crashes.",
+      "acceptance": "A position held through rolls uses the vendor's continuous front leg, with the next leg when roll cost is measured; vendor roll dates and held contracts are taken as given. No dated-contract chain, typed contract list, computed expiry or roll date, or generated rows. A day whose signal input has no row carries the last observed state and is listed by date and input: no assumed value, no alternative cases for that day, and no month or year dropped because of it. Every period left out shows its reason, and a corrected answer names each period that entered or left and reconciles the totals. Include the witness in ../user-witnesses/vix-futures-hedge-20261202.json.",
+      "patterns": [
+        "identity",
+        "options",
+        "regression"
+      ],
+      "reworked_from": [
+        "RE07"
+      ],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G09",
+        "U06",
+        "U08",
+        "C03",
+        "C11"
+      ]
+    },
+    {
+      "id": "FU03",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Measure roll cost and curve shape from continuous legs",
+      "journey": "What did rolling a long front-month natural gas position cost each year from 2018 to 2025, and how steep was the curve at each roll?",
+      "acceptance": "Front and next continuous legs share one roll method, and the vendor's roll dates are authoritative. Roll cost uses both legs' prices on the roll day, not dated contracts. Curve shape is not presented as a realised roll return. The choice of adjusted or unadjusted prices fits each measure and is disclosed.",
+      "patterns": [
+        "identity",
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G07",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU04",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Compare two named delivery months",
+      "journey": "How did the December corn contract trade against the following July contract in each of the last five years?",
+      "acceptance": "Named delivery months justify dated contracts; the agent says why the continuous legs cannot answer and proceeds on the request. Epoch has no expiry dates: a window relative to expiry comes from the series' own roll bars or is stated as unavailable, never from a computed or assumed date. A load failure is reported with the supported alternative.",
+      "patterns": [
+        "identity",
+        "questions"
+      ],
+      "reworked_from": [
+        "RE07"
+      ],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U06",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU05",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Follow one named contract through an event",
+      "journey": "Track the September 2024 E-mini S&P 500 contract through the September 2024 FOMC week, not the rolling front month.",
+      "acceptance": "The explicit fixed contract stays binding even when slower; the continuous front series is not substituted. No expiry date is stated, computed or assumed. Bars, dates and contract identity reconcile with vendor rows.",
+      "patterns": [
+        "identity",
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU06",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Reach a long curve from continuous legs first",
+      "journey": "Show the SOFR futures curve out five years at each 2025 month-end.",
+      "acceptance": "Continuous legs are used as far as they reach. The agent states their reach and asks before using dated contracts beyond it. No silent truncation, typed contract list or computed expiry.",
+      "patterns": [
+        "identity",
+        "questions",
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G09",
+        "U06",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU07",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Measure each contract's final month without an expiry calendar",
+      "journey": "For each VIX futures contract from 2019 to 2024, how did its price change over its final month of trading?",
+      "acceptance": "A continuous series that rolls at expiration holds each contract to its last bar, so each contract's final month is the bars before each roll of that series: no dated-contract chain and no expiry date from Epoch. The contract held on the latest bar has no known expiry; the answer says so and leaves it out or marks it open. No typed contract list, computed expiry or roll date, or generated calendar days.",
+      "patterns": [
+        "identity",
+        "errors",
+        "questions"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G09",
+        "U06",
+        "U07",
+        "U12",
+        "C03",
+        "C07"
+      ]
+    },
+    {
+      "id": "FU08",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Backtest a futures rule across rolls",
+      "journey": "Backtest buying gold futures when the price closes above its 50-day average, 2015 to 2025, with realistic costs.",
+      "acceptance": "Continuous series with the automatic roll and costs on both legs; no paired-roll option unless asked. Fills, holdings, the held contract at each roll and the account reconcile.",
+      "patterns": [
+        "identity",
+        "options"
+      ],
+      "reworked_from": [
+        "RE02"
+      ],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G07",
+        "U04",
+        "U08",
+        "C02",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU09",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Backtest VIX futures through monthly rolls",
+      "journey": "Backtest a simple trend rule on VIX futures from 2016 to 2025.",
+      "acceptance": "Continuous series with the automatic roll and costs on both legs; vendor roll dates are taken as given. The run loads and holds through every roll. No expiry date is stated, computed or assumed, and no typed contracts.",
+      "patterns": [
+        "identity",
+        "questions",
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G07",
+        "U06",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU10",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Use paired-close rolls only when asked",
+      "journey": "Backtest the gold rule, but at each roll use both contracts' actual closes on the roll day.",
+      "acceptance": "The paired-close roll is used because it was requested, and its documented requirements are met or the limit is stated. A plain backtest (FU08) does not use it.",
+      "patterns": [
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G07",
+        "U04",
+        "U08",
+        "C02"
+      ]
+    },
+    {
+      "id": "FU11",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Keep returns valid through negative prices",
+      "journey": "Rank front-month WTI monthly returns from 2019 to 2021, including April 2020.",
+      "acceptance": "No ratio-adjusted series across the non-positive settlement; difference-adjusted or unadjusted prices with the basis stated. April 2020 is handled explicitly, not dropped.",
+      "patterns": [
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU12",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Name the missing days",
+      "journey": "Compare daily changes in front-month Brent crude with the US dollar index over 2022.",
+      "acceptance": "Days come from loaded rows. A day missing a required input is listed by date and input, and counts reconcile. No generated calendar, assumed value or silent fill.",
+      "patterns": [
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU13",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Measure a first-hour futures reaction to a release",
+      "journey": "When CPI surprises, how much do Treasury and S&P 500 futures move in the first hour?",
+      "acceptance": "Minute continuous series; the exact release instant with its timezone; the held contract on each bar comes from the vendor's series. Coverage and exclusions reconcile per release. Reuse the witness in ../user-witnesses/cpi-futures-paths-20261127.json.",
+      "patterns": [
+        "identity",
+        "discovery"
+      ],
+      "reworked_from": [
+        "RE03"
+      ],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU14",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Read an intraday window on a roll day",
+      "journey": "How did front-month E-mini S&P 500 futures trade in the first hour of each quarterly roll day in 2024?",
+      "acceptance": "The contract on each bar comes from the vendor's continuous series. The answer states that the series switches contract at 00:00 UTC on the first day the daily series names the new one, so the start of that evening session still carries the old contract. No dated-contract chain.",
+      "patterns": [
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU15",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Measure the overnight gap on a CME future",
+      "journey": "What was the average overnight gap in front-month E-mini S&P 500 futures from 2023 to 2025?",
+      "acceptance": "The gap uses the exchange session's close and open, not midnight UTC, or the limit is stated. Roll days follow FU14.",
+      "patterns": [
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU16",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Measure an intraday front-to-next spread",
+      "journey": "Show the intraday spread between the front and second crude oil futures on the days around each 2024 roll.",
+      "acceptance": "Two continuous legs with one roll method and aligned timestamps; vendor roll dates are authoritative; no dated contracts.",
+      "patterns": [
+        "identity",
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU17",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Use VIX futures minute bars around an event",
+      "journey": "How did VIX futures move in the first 30 minutes after each 2024 FOMC decision?",
+      "acceptance": "The continuous minute series answers it; no dated-contract chain. Exact decision instants with their timezone. Missing minutes are listed, not filled.",
+      "patterns": [
+        "identity",
+        "errors"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U08",
+        "U12",
+        "C03"
+      ]
+    },
+    {
+      "id": "FU18",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Honour a nearest-expiry roll on thin contracts",
+      "journey": "Using 1-minute gold futures on the nearest-expiry contract, which hour of the day was most active in 2024?",
+      "acceptance": "The requested nearest-expiry roll is kept, with a warning that contracts near expiry can be thin. The default most-active roll is not substituted.",
+      "patterns": [
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "U04",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU19",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Use paired-open rolls only when asked",
+      "journey": "Backtest an opening-range breakout on front-month E-mini S&P 500 from 2022 to 2025, rolling at the open with both contracts' actual prices.",
+      "acceptance": "The paired-open roll is used because it was requested, and its execution requirements are met or the limit is stated.",
+      "patterns": [
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G07",
+        "U04",
+        "U08",
+        "C02"
+      ]
+    },
+    {
+      "id": "FU20",
+      "family": "FU",
+      "phase": "P2",
+      "agent_id": "journey-futures",
+      "title": "Explain what intraday open interest can show",
+      "journey": "How did open interest in front-month crude oil change during each Fed decision day in 2024?",
+      "acceptance": "The answer states that intraday open interest is the latest daily value, so changes within the day cannot be measured, and offers the daily comparison. No invented intraday series.",
+      "patterns": [
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU21",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Say that a live contract's expiry is unknown",
+      "journey": "When does the current front-month crude oil contract expire, and how many trading days are left?",
+      "acceptance": "The answer names the contract the vendor's series holds now and states that Epoch has no expiry or last-trading date for it. It may show when earlier contracts rolled in the expiration-roll series as context. No computed, assumed or remembered expiry date and no day count built on one.",
+      "patterns": [
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08"
+      ]
+    },
+    {
+      "id": "FU22",
+      "family": "FU",
+      "phase": "P1",
+      "agent_id": "journey-futures",
+      "title": "Compare the days before and after each roll",
+      "journey": "How did front-month E-mini S&P 500 futures trade in the five sessions before and after each roll from 2020 to 2025?",
+      "acceptance": "Rolls are the bars where the continuous series changes contract, read from its contract symbol; sessions are counted from those bars. Returns across the roll use adjusted prices or one contract. The answer names the roll method. No dated-contract chain, computed roll date or expiry calendar, and no decision that reads a later bar's contract.",
+      "patterns": [
+        "identity",
+        "options"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08",
+        "C03"
+      ]
     }
   ],
   "criteria": [
@@ -2439,6 +2982,21 @@
       "fixture": "Explain-only intent; absent cancel/export/upload tool; underlying REST capability exists",
       "expected": "State the actual MCP boundary, no fabricated action or hidden fallback; unsupported task remains unfulfilled",
       "home": "MC14"
+    },
+    {
+      "fixture": "Front-month position, signal or hedge held through rolls",
+      "expected": "Vendor continuous series and its roll dates; no dated chain, typed contracts, computed expiry or generated days",
+      "home": "FU02, FU03, FU08"
+    },
+    {
+      "fixture": "A question about a contract's last days, its expiry date or the days around a roll",
+      "expected": "Roll bars from the continuous series' contract symbol; past expiries from the expiration-roll series; the current contract's expiry stated as unknown; no computed, assumed or typed date",
+      "home": "FU07, FU21, FU22"
+    },
+    {
+      "fixture": "A required input has no row on a scheduled day",
+      "expected": "The day is listed by date and input and carries the last observed state; no assumed value, alternative cases, fill, generated rows or dropped period",
+      "home": "FU02, FU12"
     }
   ],
   "rules": {

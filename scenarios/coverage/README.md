@@ -5,8 +5,8 @@ agent folders, three assessment bars and related error reports. It is an offline
 snapshot, regenerated after each ledger update. Reload the view to see updates.
 `report` also refreshes it without starting services or model work.
 
-**Definitions:** [catalog.json](catalog.json) is the single source for **50
-journeys, 10 workstreams, 36 checks and 37 assignment slots**. Old results are not
+**Definitions:** [catalog.json](catalog.json) is the single source for **72
+journeys, 11 workstreams, 36 checks and 38 assignment slots**. Old results are not
 imported. Detailed conditions appear under each dashboard row. Old scenario IDs
 are provenance only; they do not grant passing coverage for untested variants.
 
@@ -149,6 +149,46 @@ done
 Use new campaign IDs when needed. The commands only define work: target/account
 readiness, exact shape selection, actual session bindings and an authorized
 call/time/cost budget precede any client invocation or paid research.
+
+## Futures data and rolls
+
+**FU01–FU22**, owned by `journey-futures`, cover which futures source the agent
+chooses, how it handles rolls and how it states expiry limits, at daily and
+intraday resolution. They test the rule in EpochBackend's planning guide
+(ENG-3326) and EpochAI#1147:
+
+- The vendor's continuous series is the default. Its roll dates and the contract
+  it holds on each bar are authoritative.
+- A roll is the bar where the series changes contract. It is read from the
+  contract symbol and is known on that bar, not before.
+- Epoch has no expiry or last-trading dates. A series that rolls at expiration
+  dates past expiries; the current contract's expiry is stated as unknown.
+- Dated contracts are the last resort: a named delivery month, or one contract
+  kept through an event, when the continuous legs cannot answer and the user
+  asks or agrees.
+- Typed contract lists, computed expiry or roll dates, generated calendar days
+  and assumed values for missing observations always fail the case.
+- A day whose signal input has no row carries the last observed state and is
+  listed. It never removes the month or year around it.
+
+Check the study source, not only the answer: which series it loads, its roll
+options, and whether any contract, date or day was written by hand. FU02 has a
+witness in `../user-witnesses/vix-futures-hedge-20261202.json`; FU13 reuses the
+CPI witness.
+
+Start a first round with the P1 cases:
+
+```bash
+.venv/bin/python -m tools.campaign init futures-local-20261202 --env local-up \
+  --case FU01 --case FU02 --case FU03 --case FU04 \
+  --case FU07 --case FU08 --case FU13 --case FU14 --case FU17 \
+  --case FU21 --case FU22
+.venv/bin/python -m tools.campaign handoff futures-local-20261202 --agent journey-futures --case FU02
+```
+
+Creating a campaign is offline. Running the cases makes paid model calls and
+needs an authorized budget; the target stack must include the ENG-3326 Backend
+release and EpochAI#1149.
 
 ## The loop
 

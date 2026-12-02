@@ -47,8 +47,8 @@ def record(c, refs, criterion="U12", status="pass", attempt="attempt-one"):
 def test_fresh_catalogue_does_not_import_historical_passes(tmp_path):
     c = Campaign.create(tmp_path, "fresh", "local")
     snapshot = c.snapshot()
-    assert len(snapshot["cases"]) == 50
-    assert snapshot["counts"] == {"not_run": 50}
+    assert len(snapshot["cases"]) == 72
+    assert snapshot["counts"] == {"not_run": 72}
     assert {a["status"] for a in snapshot["agents"]} == {"unassigned"}
     assert not snapshot["findings"]
     assert snapshot["gates"] == {"target_ready": "pending", "account_ready": "pending"}
