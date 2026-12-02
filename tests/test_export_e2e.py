@@ -492,6 +492,17 @@ def test_every_chart_the_study_page_draws_prints_as_an_image_and_none_is_blank()
     assert statuses(no_poppler)["charts-drawn"] == "skip"
 
 
+def test_a_split_charts_panels_count_before_their_canvases_are_drawn() -> None:
+    # The study page mounts a panel's canvas only as it nears view: a panel measured before then
+    # is still a chart the files must have.
+    undrawn = observation()
+    for panel in undrawn["dashboard"]["exhibits"][1]["panels"]:
+        panel["canvases"] = 0
+    assert checks.drawn_charts(undrawn["dashboard"]) == 3
+    undrawn["server_pdf"]["download"]["images"] = undrawn["server_pdf"]["download"]["images"][1:]
+    assert failing(undrawn)["charts-drawn"] == "2 chart images printed, the study page draws 3 charts"
+
+
 def test_text_past_the_side_margins_fails() -> None:
     obs = observation()
     obs["server_pdf"]["download"]["margins"] = {"words": 120, "outside": 2, "examples": [{"page": 3, "word": "1,234,567", "past_pt": 18.5}]}
