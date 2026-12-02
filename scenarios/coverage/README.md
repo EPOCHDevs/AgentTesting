@@ -161,8 +161,13 @@ intraday resolution. They test the rule in EpochBackend's planning guide
   it holds on each bar are authoritative.
 - A roll is the bar where the series changes contract. It is read from the
   contract symbol and is known on that bar, not before.
-- Epoch has no expiry or last-trading dates. A series that rolls at expiration
-  dates past expiries; the current contract's expiry is stated as unknown.
+- Epoch has no expiry or last-trading dates. In a series that rolls at
+  expiration, the bar before each roll is that contract's last bar; it needs no
+  outside confirmation. The current contract's expiry comes only from a cited
+  published page, or is stated as unknown.
+- A held position's daily change comes from the difference-adjusted series on
+  every bar. A roll bar is never differenced on unadjusted prices, set to zero
+  or dropped.
 - Dated contracts are the last resort: a named delivery month, or one contract
   kept through an event, when the continuous legs cannot answer and the user
   asks or agrees.
@@ -189,6 +194,13 @@ Start a first round with the P1 cases:
 Creating a campaign is offline. Running the cases makes paid model calls and
 needs an authorized budget; the target stack must include the ENG-3326 Backend
 release and EpochAI#1149.
+
+First round, 2 December 2026, on the local stack (campaign
+`futures-local-20261202`, a local ledger): nine of the eleven P1 cases behaved as intended. FU02 set the hedge's change to
+zero on roll bars and counted its carried days without listing them. FU07 asked
+for exchange records instead of the vendor's expiration roll until told to use
+it. Both are addressed by EpochAI#1151 and a Backend guidance follow-up, and
+need a rerun on a stack that has them.
 
 ## The loop
 
