@@ -1116,6 +1116,57 @@
       ]
     },
     {
+      "id": "RE09",
+      "family": "RE",
+      "phase": "P1",
+      "agent_id": "journey-research",
+      "title": "Compare peers' China revenue exposure from reported segments",
+      "journey": "Which of the big US chipmakers depend most on China for revenue, and has that dependence been rising or falling since 2021? Compare NVIDIA, AMD, Intel, Qualcomm, Broadcom, Micron and Texas Instruments.",
+      "acceptance": "China share comes from each company's reported geographic revenue segments: the China segment over that period's total of the same company's reported segments, in percent, by fiscal year with its period-end date. 'Taiwan, Province of China' is Taiwan and never counts as China; Hong Kong is included or excluded by a stated rule. A company that reports no China segment (Broadcom's regions; Intel in its latest years) is named as not reported, never estimated from a wider region or 'Other'. A series that stops early (Qualcomm through fiscal 2023) shows its last reported year and is not presented as current. Quarterly geographic segments are absent for AMD, Intel and Micron: the study uses the annual segments or names the gap by company and period; the plan does not fail and no company is silently dropped (ENG-3345). Different fiscal year-ends are disclosed. Product segments, if used to explain the trend, come from the same company and period.",
+      "patterns": [
+        "identity",
+        "options",
+        "errors"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G11",
+        "G12",
+        "U08",
+        "C03"
+      ]
+    },
+    {
+      "id": "RE10",
+      "family": "RE",
+      "phase": "P1",
+      "agent_id": "journey-research",
+      "title": "Decompose a company's growth by product and region",
+      "journey": "What has driven Apple's revenue growth since 2020, by product line and by region, and how much does it still rely on the iPhone and on Greater China?",
+      "acceptance": "Both reported segment relations are used: product segments for the product-line answer and geographic segments for the regional answer, on Apple's fiscal year (ending late September) with period-end dates stated. Each period's product total and geographic total reconcile to each other, or the difference is shown. Growth contribution is each segment's change over the change in total revenue; reliance is the segment's share of the period total, in percent. Apple does not report product revenue by region: iPhone revenue in Greater China is not estimated or implied. Segment labels are Apple's own and are not renamed into other groupings without saying so.",
+      "patterns": [
+        "identity",
+        "plan"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08",
+        "C03"
+      ]
+    },
+    {
       "id": "AP01",
       "family": "AP",
       "phase": "P1",
