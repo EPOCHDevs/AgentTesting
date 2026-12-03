@@ -234,6 +234,30 @@ Passing verdicts await an independent reviewer. In the first two rounds, two
 attempts ended on defects outside futures: a model-provider overload with no
 retry, and a catalogue 404 after the model mistyped a search session id.
 
+## Revenue segments
+
+**RE09** and **RE10** use FMP's two reported revenue segment relations,
+`revenue_geographic_segmentation` and `revenue_product_segmentation`, for the
+work analysts do with them: comparing peers' exposure to one region, and
+decomposing one company's growth by product line and by region.
+
+FMP's segment coverage on 3 December 2026, from direct requests:
+
+- Apple: product and geographic segments, quarterly and annual.
+- NVIDIA, Qualcomm, Broadcom and Texas Instruments: quarterly and annual
+  geographic segments. AMD, Intel and Micron: annual only; their quarterly
+  geographic requests return no rows. That is the empty optional source that
+  stopped the DEV Financials rollout (ENG-3345, EpochBackend#981).
+- The labels carry traps: "TAIWAN, PROVINCE OF CHINA" is Taiwan; Broadcom
+  reports only Americas, Asia Pacific and EMEA; Intel's latest years have no
+  China line; Qualcomm's annual segments stop at fiscal 2023; Micron reports
+  Hong Kong separately.
+
+Check the study source as well as the answer: which segment relations it
+loads, at which period, whether an empty optional source compiles and is
+reported, and whether any share is computed from a region the company does not
+report. The target stack must include EpochBackend#981.
+
 ## The loop
 
 1. Coordinator verifies the local stack and intended account/cleanup, then records
