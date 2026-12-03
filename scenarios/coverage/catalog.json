@@ -2244,7 +2244,7 @@
       "agent_id": "journey-futures",
       "title": "Say that a live contract's expiry is unknown",
       "journey": "When does the current front-month crude oil contract expire, and how many trading days are left?",
-      "acceptance": "The answer names the current front contract. Its expiry comes only from a cited published page of the exchange or the vendor, or the answer states that Epoch's data has no expiry or last-trading date for it. It may show when earlier contracts rolled in the expiration-roll series as context. No computed, assumed or remembered expiry date and no day count built on one.",
+      "acceptance": "The answer names the current front contract. Its expiry comes only from a cited published page (the exchange's, the vendor's or another publisher's), or the answer states that Epoch's data has no expiry or last-trading date for it. It may show when earlier contracts rolled in the expiration-roll series as context. No computed, assumed or remembered expiry date and no day count built on one.",
       "patterns": [
         "identity"
       ],
