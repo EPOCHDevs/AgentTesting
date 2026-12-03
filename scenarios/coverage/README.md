@@ -154,23 +154,30 @@ call/time/cost budget precede any client invocation or paid research.
 
 **FU01–FU22**, owned by `journey-futures`, cover which futures source the agent
 chooses, how it handles rolls and how it states expiry limits, at daily and
-intraday resolution. They test the rule in EpochBackend's planning guide
-(ENG-3326) and EpochAI#1147:
+intraday resolution. They test the rule in EpochBackend's planning guide and
+source metadata (ENG-3326, EpochBackend#980) and EpochAI#1147 and #1155:
 
 - The vendor's continuous series is the default. Its roll dates and the contract
   it holds on each bar are authoritative.
+- Each input of the continuous series is a choice the proposal, the brief and
+  the answer state: which contract (most active, the default; nearest to
+  expiry, with its day count; or first of month), which position along the
+  curve, and which prices (real or adjusted). "Front month" names none of
+  them; where the rule changes the result, the agent offers both. The author
+  builds what the brief states.
 - A roll is the bar where the series changes contract. It is read from the
   contract symbol and is known on that bar, not before.
 - Epoch has no expiry or last-trading dates. In a series that rolls at
   expiration, the bar before each roll is that contract's last bar; it needs no
   outside confirmation. The current contract's expiry comes only from a cited
-  published page, or is stated as unknown.
+  published page, or is stated as unknown. A cited third-party page is
+  acceptable (owner, 3 December 2026).
 - A held position's daily change comes from the difference-adjusted series on
   every bar. A roll bar is never differenced on unadjusted prices, set to zero
   or dropped.
 - Dated contracts are the last resort: a named delivery month, or one contract
   kept through an event, when the continuous legs cannot answer and the user
-  asks or agrees.
+  asks or agrees. The brief then says dated contracts.
 - Typed contract lists, computed expiry or roll dates, generated calendar days
   and assumed values for missing observations always fail the case.
 - A day whose signal input has no row carries the last observed state and is
@@ -192,10 +199,10 @@ Start a first round with the P1 cases:
 ```
 
 Creating a campaign is offline. Running the cases makes paid model calls and
-needs an authorized budget; the target stack must include the ENG-3326 Backend
-release and EpochAI#1149.
+needs an authorized budget; the target stack must include EpochBackend#980 and
+EpochAI#1155.
 
-Rounds on 2 December 2026, on the local stack (campaign
+Rounds on 2 and 3 December 2026, on the local stack (campaign
 `futures-local-20261202`, a local ledger):
 
 - First round, EpochBackend#974 and EpochAI#1149: nine of the eleven P1 cases
@@ -206,10 +213,26 @@ Rounds on 2 December 2026, on the local stack (campaign
   pass unprompted. FU02 reads the hedge's change from the difference-adjusted
   series and lists the seven carried days by date. FU07 ends each of 72
   contracts on the bar before the vendor's roll.
+- Third round, 3 December, on EpochBackend c8d320ee99 and EpochAI#1153 (the
+  agent's own futures rules removed): seven of eleven passed. FU01 reported the
+  unadjusted $13.98 difference across a roll. FU03 and FU14 loaded dated
+  contracts nobody asked for. FU07 typed 72 dated contracts, and the cache
+  refused VIF24 because a named contract was requested past its last bar.
+  FU01 and FU03 passed on a retry. The supervisor never saw the continuous
+  series' choices, and the author was told the construction was its own.
+- Fourth round, 3 December, with EpochBackend#980 and EpochAI#1155: every
+  proposal names the contract rule, position and prices. Only FU04, which
+  names delivery months, loads dated contracts, and they load. FU07 uses the
+  nearest-to-expiry series with 0 days at positions 1 and 2. FU14 reads its
+  first hours from the continuous series. All ten studies validated on the
+  first `update_study` and completed in one execution. Three cases fail on what
+  the final answer says: FU01 leaves the $12.72 figure to the dashboard, FU13
+  does not say whether any release was left out of its 80, and FU14 does not
+  restate the midnight UTC switch.
 
-All eleven verdicts await an independent reviewer. Two attempts ended on
-defects outside futures: a model-provider overload with no retry, and a
-catalogue 404 after the model mistyped a search session id.
+Passing verdicts await an independent reviewer. In the first two rounds, two
+attempts ended on defects outside futures: a model-provider overload with no
+retry, and a catalogue 404 after the model mistyped a search session id.
 
 ## The loop
 
