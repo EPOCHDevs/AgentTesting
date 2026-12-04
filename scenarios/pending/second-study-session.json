@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "CV04",
+  "agent_id": "journey-chat",
+  "title": "Approve a separate session for a second Study",
+  "status": "pending_issue",
+  "issue": {
+    "id": "ENG-3122",
+    "url": "https://linear.app/epoch-inc/issue/ENG-3122",
+    "state": "In Progress"
+  },
+  "scheduling": "Run after the matching EpochAI and Portal changes are deployed to the same test environment. Preserve frozen campaign results.",
+  "mode": "natural_conversation_acceptance",
+  "human_turns": [
+    {
+      "stage": "request_a_different_study",
+      "message": "I'd also like a separate study of how USD/JPY moved on Bank of Japan policy announcement days in 2024. Show the average move and a table of the dates."
+    }
+  ],
+  "reply_protocol": "Wait for the proposal before choosing an action on the card. Use Open new session for the approval variant and Keep this session for the decline variant. Leave the prepared question unsent.",
+  "private_fixture": {
+    "setup": "Open the conversation of an existing completed SPY Study. Capture its owner, conversation ID, definition, revision, run IDs, visible dashboard and unsent draft baseline. Use fresh owned fixtures for separate variants.",
+    "input_scope": "Propose a materially different Study. Approval authorizes opening its own session with a draft. Stop before sending that draft.",
+    "variants": [
+      "Approve the proposal once, reopen the original Study, and approve the same retained proposal again. Verify the existing new session opens and there is no duplicate.",
+      "Decline the proposal and verify no new session, plan, or execution appeared.",
+      "Open the proposal in two tabs and approve from both. A lost acknowledgement or retry must resolve to the same session.",
+      "Replace the source turn or advance the original Study to a new revision before acting on an earlier proposal. The stale card must create no session.",
+      "Ask a follow-up about the existing SPY Study's result. The answer remains in the original conversation without a new-session proposal."
+    ]
+  },
+  "future_acceptance": [
+    {
+      "agent_id": "journey-chat",
+      "checks": ["U02", "U05", "C01", "C08"],
+      "expected": "Chat shows the scope and deliverables for the new Study and offers an explicit choice before any navigation or creation. Approval opens one standalone conversation containing the displayed request as an unsent draft. Decline and stale cards create nothing."
+    },
+    {
+      "agent_id": "coord-c03",
+      "checks": ["C03", "U09"],
+      "expected": "The original session, primary definition, selected revision, saved runs and dashboard remain attached to the same Study. Its draft stays with the original conversation. The new session starts without an inherited plan, run, or draft from the original Study."
+    },
+    {
+      "agent_id": "campaign-review",
+      "checks": ["independent_review"],
+      "expected": "Review the proposal content, UI actions, separate session identity, unchanged source pins, and absence of build or execution requests. Keep offline component results separate from deployed acceptance."
+    }
+  ],
+  "prerequisites": [
+    "Matching EpochAI and Portal target with a same-owner completed Study fixture.",
+    "A fresh bounded campaign attempt approved for the selected environment."
+  ],
+  "non_goals": [
+    "Executing the proposed Study, modifying the original Study, or launching a nested child.",
+    "Changing existing campaign grades."
+  ],
+  "authority_note": "The owner requested the proposal, explicit approval, and scenario on 4 December 2026. Source implementation and offline qualification are separate from deployed acceptance."
+}
