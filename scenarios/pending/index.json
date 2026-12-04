@@ -3,6 +3,13 @@
   "scope": "Feature or qualification-gated scenarios excluded from frozen active campaigns.",
   "scenarios": [
     {
+      "id": "CV04",
+      "agent_id": "journey-chat",
+      "status": "pending_issue",
+      "issue": "ENG-3122",
+      "path": "second-study-session.json"
+    },
+    {
       "id": "SW05",
       "agent_id": "journey-swarm",
       "status": "pending_issue",
