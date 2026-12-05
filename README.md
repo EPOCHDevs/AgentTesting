@@ -113,10 +113,18 @@ fixture into that checkout and start its loopback server.
 )
 ```
 
-Open `http://127.0.0.1:3373/tools/rs03-publication-failure/`. Verify the
-completed-calculation and failed-publication message, then open **Script** and
-inspect the retained as-run source. Record this as a controlled LOCAL browser
-check. The signed-in DEV check requires a real failed publication record.
+With the server running, use the Portal checkout's Playwright Chromium to
+check the failure message, unavailable results and retained view-only script.
+Redirect the JSON receipt to a new evidence file.
+
+```bash
+node "$PORTAL_FIXTURE_TREE/tools/rs03-publication-failure/verify.mjs" \
+  http://127.0.0.1:3373 > rs03-browser-verification.json
+```
+
+For manual review, open `http://127.0.0.1:3373/tools/rs03-publication-failure/`
+and inspect **Script**. This is a controlled LOCAL browser check. The signed-in
+DEV check requires a real failed publication record.
 
 ## Start locally
 
