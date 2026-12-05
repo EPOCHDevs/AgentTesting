@@ -87,6 +87,10 @@ An RE04 manifest includes `case: "RE04"`, `fit_execution`, `fit_revision`,
 timestamps. The two warmup sessions come from the earlier retained execution.
 The check recomputes the predictions and scores from the saved fit and bars.
 It reports the saved fit binding separately.
+For an evaluation corrected by a report-only edit, include
+`fit_binding_operation` with the edit's operation handle and select its new
+`evaluation_revision`. The verifier checks the committed edit receipt and its
+saved-fit selection against the exact published output revision.
 
 ### Repeat the RS03 browser fixture
 
