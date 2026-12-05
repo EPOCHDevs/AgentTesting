@@ -64,6 +64,30 @@ profile is rejected before network access. Existing dev attempts remain readable
 The global index shows all recorded environments, and offline reports identify
 the environment stored with the attempt.
 
+## Repeat saved-result checks
+
+Run the readback against the owned execution IDs and output revisions from the
+campaign receipt. Each command checks the existing result and returns JSON that
+can be saved with the campaign evidence.
+
+```bash
+.venv/bin/python -m tools.verify_saved_scenario /path/to/re01-manifest.json --env dev
+.venv/bin/python -m tools.verify_saved_scenario /path/to/re04-manifest.json --env dev
+```
+
+Set `environment` to the profile that owns the saved executions. An RE01
+manifest includes `case: "RE01"`, `execution`, `revision`, and an
+`excluded` map from exact listing IDs to their displayed tickers. The check
+reads revision 1 and the selected corrected revision, compares every original
+row, reconciles the frozen roster, and verifies the published explanation.
+
+An RE04 manifest includes `case: "RE04"`, `fit_execution`, `fit_revision`,
+`evaluation_execution`, `evaluation_revision`, `predictor_asset`,
+`target_asset`, `expected_count`, and `warmup` with ISO UTC `start` and `end`
+timestamps. The two warmup sessions come from the earlier retained execution.
+The check recomputes the predictions and scores from the saved fit and bars.
+It reports the saved fit binding separately.
+
 ## Start locally
 
 The launcher uses the primary repositories beside AgentTesting:
