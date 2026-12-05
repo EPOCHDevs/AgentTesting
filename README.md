@@ -64,6 +64,56 @@ profile is rejected before network access. Existing dev attempts remain readable
 The global index shows all recorded environments, and offline reports identify
 the environment stored with the attempt.
 
+## Repeat saved-result checks
+
+Run the readback against the owned execution IDs and output revisions from the
+campaign receipt. Each command checks the existing result and returns JSON that
+can be saved with the campaign evidence.
+
+```bash
+.venv/bin/python -m tools.verify_saved_scenario /path/to/re01-manifest.json --env dev
+.venv/bin/python -m tools.verify_saved_scenario /path/to/re04-manifest.json --env dev
+```
+
+Set `environment` to the profile that owns the saved executions. An RE01
+manifest includes `case: "RE01"`, `execution`, `revision`, and an
+`excluded` map from exact listing IDs to their displayed tickers. The check
+reads revision 1 and the selected corrected revision, compares every original
+row, reconciles the frozen roster, and verifies the published explanation.
+
+An RE04 manifest includes `case: "RE04"`, `fit_execution`, `fit_revision`,
+`evaluation_execution`, `evaluation_revision`, `predictor_asset`,
+`target_asset`, `expected_count`, and `warmup` with ISO UTC `start` and `end`
+timestamps. The two warmup sessions come from the earlier retained execution.
+The check recomputes the predictions and scores from the saved fit and bars.
+It reports the saved fit binding separately.
+
+### Repeat the RS03 browser fixture
+
+Set `PORTAL_FIXTURE_TREE` to an isolated Portal checkout at the revision being
+tested, with its pinned dependencies installed. From AgentTesting, copy the
+fixture into that checkout and start its loopback server.
+
+```bash
+(
+  set -e
+  : "${PORTAL_FIXTURE_TREE:?Set this to an isolated Portal checkout}"
+  fixture_dir="$PORTAL_FIXTURE_TREE/tools/rs03-publication-failure"
+  test ! -e "$fixture_dir"
+  cp -R scenarios/fixtures/rs03-publication-failure "$fixture_dir"
+  cd "$PORTAL_FIXTURE_TREE"
+  VITE_API_BASE_URL=http://127.0.0.1:3373 \
+    VITE_LANGGRAPH_API_URL=http://127.0.0.1:3373 \
+    VITE_SHOWCASE_MODE=false VITE_SENTRY_DSN= \
+    corepack pnpm dev --host 127.0.0.1 --port 3373 --strictPort
+)
+```
+
+Open `http://127.0.0.1:3373/tools/rs03-publication-failure/`. Verify the
+completed-calculation and failed-publication message, then open **Script** and
+inspect the retained as-run source. Record this as a controlled LOCAL browser
+check. The signed-in DEV check requires a real failed publication record.
+
 ## Start locally
 
 The launcher uses the primary repositories beside AgentTesting:
