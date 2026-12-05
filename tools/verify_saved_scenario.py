@@ -181,6 +181,22 @@ def verify_re04(client, manifest):
     ):
         raise ValueError("The published scores do not match the saved inputs")
     request = evaluation.get("request", {})
+    operation = manifest.get("fit_binding_operation")
+    if operation is not None:
+        edit = get_json(
+            client, f"/api/v1/studies/executions/{evaluation_id}/output-edits/by-handle/{operation}"
+        )
+        if (
+            edit["execution_id"] != evaluation_id
+            or edit["phase"] != "completed"
+            or edit.get("accepted_revision") != evaluation["output_revision"]
+            or edit["request"]["kind"] != "report"
+        ):
+            raise ValueError("The fit-binding edit has no matching accepted output revision")
+        request = edit["request"]["report"]
+        replaced = {item.get("response_name") for item in request["replace"]}
+        if not {"DailyForecasts", "ForecastAccuracy"} <= replaced:
+            raise ValueError("The fit-binding edit does not publish both forecast tables")
     primary = request.get("source_execution_id") == fit_id and "TrainingFit" in (
         request.get("input_tables") or []
     )
@@ -189,10 +205,13 @@ def verify_re04(client, manifest):
         for item in request.get("additional_sources") or []
     )
     fit_bound = primary or additional
+    if operation is not None and not fit_bound:
+        raise ValueError("The published report edit did not bind the selected saved fit")
     return {
         "fit_execution": fit_id, "evaluation_execution": evaluation_id, "matched_count": actual_count,
         "first_target": dates[2].isoformat(), "last_target": dates[-1].isoformat(),
-        **computed, "saved_fit_binding_present": fit_bound, "retained_bar_sha256": digests,
+        **computed, "saved_fit_binding_present": fit_bound, "fit_binding_operation": operation,
+        "retained_bar_sha256": digests,
     }
 
 
