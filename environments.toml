@@ -42,10 +42,11 @@ assistant_id = "epoch-ai"
 langsmith_project = "epoch-ai-staging"
 token_env = "EPOCH_TOKEN"
 
-# Production endpoints from the existing EpochAI/Portal deployment configuration.
+# Production endpoints from app.epoch.trade/epoch-runtime-config.json.
 [prod]
-backend_url = "https://prod-server.epoch.trade"
-ai_url = "https://prod-0969965f453e5cecb384e0b6cbc1273f.us.langgraph.app"
-ui_url = "https://www.app.epoch.trade"
+backend_url = "https://api.epoch.trade"
+ai_url = "https://a-epoch-ai-production-9a4b4-f4dad8b1f19f5c6091ace41a69a613e5.aws.us.langgraph.app"
+ui_url = "https://app.epoch.trade"
 assistant_id = "epoch-ai"
+langsmith_project = "epoch-ai-production"
 token_env = "EPOCH_TOKEN"
