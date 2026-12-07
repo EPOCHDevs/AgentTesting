@@ -1,0 +1,148 @@
+# AP03 failure triage
+
+DEV evidence from December 7, 2026. Status: open. The notebook records the
+observed runs, and this triage describes the boundaries to verify before a
+fix is selected.
+
+## Observed outcomes
+
+| Attempt | Execution | Saved API answer | Observed failure |
+| --- | --- | --- | --- |
+| Brief, JSON, performance table, trade-count table | Backtest completed and its dashboard opened | Unavailable | Platform returned `INVALID_STATE` during answer delivery. |
+| Brief and JSON | Backtest completed and its dashboard opened | Unavailable | The same answer-delivery failure. |
+| JSON and performance table | No backtest admitted | Unavailable | One-shot research returned `CLARIFICATION_REQUIRED` and said the outputs needed a report over the saved backtest. |
+| Live follow-up requesting all four parts over the first saved run | The original run remained available. No report admitted. | Unavailable | EpochAI rejected the unselected source. The public result was a generic `EXECUTION_FAILED` 500. |
+
+The live follow-up used the exact completed source and the four original
+output declarations. The saved-input catalogue listed account, benchmark,
+execution summary, and round-trip tables. A read-only SQL check returned
+26 round-trip rows, including one with a residual position. The 25 flattened
+rows agree with the dashboard's closed-trade count. A report must preserve
+the realized-close rule, including the treatment of security dispositions.
+Counting every row or every non-null close date would overcount this fixture.
+
+## 1. Required API parts go missing after a completed backtest
+
+**Expected.** AP03 delivers the previously accepted part names, types,
+order, and schemas as one saved answer. A completed dashboard becomes
+available independently of answer delivery.
+
+**Observed.** Both strategy definitions authored standard backtests with no
+API response declarations. Native accepted them, completed the numerical
+work, and recorded dashboard outputs without a saved response ID or
+version. Platform's linked-operation check recorded the output failure.
+The AP02 control used the same lifecycle and recorded a saved answer with
+its declared response parts.
+
+**Boundary to review.** Native admission allows standard strategy outputs.
+The public research request requires declared parts, some of which depend
+on finalized backtest data. The first linked run becomes the answer owner
+under the current contract. Review the proposed intermediate-backtest and
+final-report ownership together across EpochAI, Backend, and Platform.
+
+**Closure evidence.** A live AP03 request has one accepted backtest and its
+report over that exact generation. The dashboard opens. All four parts
+are published once in the requested order. The original calculation and
+typed result remain readable after temporary conversation cleanup. A failure
+between those stages keeps the dashboard and resumes the report or
+publication using the retained backtest.
+
+## 2. A complete request falls into clarification instead of report planning
+
+**Expected.** A complete, supported request can plan a backtest and a report.
+Any unavailable capability should produce precise guidance.
+
+**Observed.** The JSON-plus-table variant identified the needed post-run
+report and stopped before admission. It returned a one-shot clarification
+with no pending interactive question. The test supplied the strategy,
+period, data basis, execution timing, and output contract.
+
+**Boundary to review.** Confirm whether the first-stage planner can represent
+a report dependency for one-shot research. Keep true missing-input questions
+distinct from capability or orchestration limits. Treat this as distinct
+from output delivery because the strategy never ran.
+
+**Closure evidence.** Run the same complete JSON-plus-table intent and a
+genuinely underspecified AP recovery request. The supported comparison
+completes its declared parts. The incomplete request retains actionable
+clarification and starts no backtest.
+
+## 3. A fresh API request cannot select the retained backtest through prose
+
+**Expected.** The caller supplies an authorized, typed saved-execution
+attachment. The report binds the exact completed generation and reuses it.
+
+**Observed.** The API accepted the live follow-up. Its only source selection
+was an execution ID in request text. The resource-plan middleware rejected
+saved-input inspection because the execution had not been selected or
+attached to that conversation. Platform recorded neither a Native report
+operation nor a replacement backtest.
+
+**Boundary to review.** Keep the existing owner and attachment check. The
+current public research path receives natural-language context and rejects
+the prepared-execution fields for this workflow. Review a typed attachment
+at admission that resolves the completed generation and supplies a verified
+binding to the graph. The report's source ID should come from that binding.
+
+**Closure evidence.** A fresh API or MCP conversation uses a typed reference
+to an owned completed run, and a live report returns the requested parts
+without rerunning the source. Foreign, incomplete, and unselected runs are
+rejected before report admission.
+
+## 4. An attachment refusal surfaces as an opaque execution error
+
+**Expected.** An absent attachment produces an actionable API result that
+identifies the correction. A forbidden or unavailable attachment is handled
+without exposing resource details.
+
+**Observed.** The graph checkpoint recorded “Select or attach this execution
+before reading it in this thread.” The public response returned the generic
+500 “The accepted native graph run failed.” A user reviewing the notebook
+could not infer the supported correction from that response.
+
+**Boundary to review.** At the resource-plan admission boundary, distinguish
+a missing selection from a foreign, unavailable, or unexpected failure.
+Carry validated caller-safe guidance through the existing typed result
+and preserve private diagnostics for support.
+
+**Closure evidence.** A request using a prose-only, owned ID stops before
+execution and explains how to attach the run. Cross-owner cases do not
+disclose ownership, existence, or private content. Unexpected engine errors
+retain their server-failure semantics.
+
+## 5. The temporary conversation outlives the terminal cleanup window
+
+**Expected.** Terminal one-shot requests get a five-minute grace period
+followed by deletion on the sweeper's next pass. The failure record and any
+owned backtest remain readable.
+
+**Observed.** The follow-up's temporary thread was still readable by its
+owner 11.4 minutes after the terminal failure, beyond the documented grace
+plus the five-minute sweep interval. The failure record and original
+backtest both reopened successfully. The thread read did not expose its
+stored TTL, so its actual eventual expiry remains unconfirmed.
+
+**Boundary to review.** The cleanup hook runs after the agent. The attachment
+exception was thrown from the after-model hook. Verify whether the exception
+skipped terminal lifetime shortening. Separate verified terminal settlement
+from success in the agent graph while preserving explicit retained
+conversations and pending human input.
+
+**Closure evidence.** Force an early graph failure on the normal one-shot
+path. Verify the thread disappears after the grace and sweep window, and
+reopen the same failure record and any retained result. Run successful,
+interactive, and retained-key controls.
+
+## Release acceptance
+
+Use the existing immutable backtests for report verification. Test the
+current failure and the proposed path locally, then run AP01, AP02, and the
+three AP03 output combinations through live API notebooks. Verify the
+corresponding saved-result reads through MCP, dashboard routing, exact source
+and answer revisions, temporary conversation cleanup, and preserved answers
+after cleanup. Closed-trade counts must match the realized-trade basis.
+
+The earlier local fixture results cover contract and commit behavior. Live
+results above exercise the current service. The unified publisher, typed
+attachment path, and actionable failure mapping remain implementation
+work. Record the evidence and rerun acceptance before selecting a release.
