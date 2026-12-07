@@ -5,13 +5,66 @@ agent folders, three assessment bars and related error reports. It is an offline
 snapshot, regenerated after each ledger update. Reload the view to see updates.
 `report` also refreshes it without starting services or model work.
 
-**Definitions:** [catalog.json](catalog.json) is the single source for **72
+**Definitions:** [catalog.json](catalog.json) is the single source for **79
 journeys, 11 workstreams, 36 checks and 38 assignment slots**. Old results are not
 imported. Detailed conditions appear under each dashboard row. Old scenario IDs
 are provenance only; they do not grant passing coverage for untested variants.
 
 Future-feature scenarios live in [the pending registry](../pending/index.json).
 They are excluded from active campaigns and stay pending their linked issues.
+
+## Core Study and Strategy release check
+
+Start with the everyday path on the signed-in Portal. Use two small, owned SPY
+fixtures and reuse their published results for the rest of this pass.
+
+| Case | What the user does | Evidence to retain |
+| --- | --- | --- |
+| PL01 | Start a Chat and build a regular Study | Exact definition and completed execution, published chart and table, and sampled values visible in the browser |
+| PL04 | Start a Chat and build a Strategy | Exact backtest and published default dashboard, including typed asset charts and Trades where populated |
+| PL03 | Change Period and a calculation setting from Study Run options | One new execution with both changes, a loaded dashboard for that run, and the earlier result still selectable |
+| PL05 | Change an entry threshold from Strategy Run options | One new backtest with the same definition and other settings, its published result and Trades open, and both runs in history |
+| RS05 | Save each result to Space and find it again | Correct resource tab, result identity, period and usable Run options on a fresh visit, with zero new executions |
+| CV05 | Ask about one displayed value in ordinary Chat | Answer tied to the selected result, with the same dashboard and execution count afterward |
+
+For PL03, a declared return threshold that changes a reported count is a useful
+fixture alongside the execution Period. Check a value affected by each change.
+For PL04 and PL05, keep a Strategy that takes positions and closes trades. A
+successful empty backtest would leave the asset-labeled charts unexercised.
+Record Study and Strategy separately wherever both are required.
+
+Capture the Portal, AI, Platform, Native and reference revisions for this pass.
+The first two cases must create fresh results on that target. An older result,
+a controlled publication replay or a completed execution without usable outputs
+does not establish this pass. Record the binding and publication identities
+that match the result actually displayed.
+
+Use the same retained outputs for the next common checks. PL02 covers a small
+edit in place, RS02 covers a historical deep link, RS01 covers downloading the
+result, and DT01 covers starting from the asset or event already on the page.
+Run these before expanding into stress, failure injection or unusual datasets.
+
+Create a new campaign for the target release. This only freezes the case set.
+
+```bash
+.venv/bin/python -m tools.campaign init core-study-strategy-dev --env dev \
+  --case PL01 --case PL04 --case PL03 --case PL05 --case RS05 --case CV05
+.venv/bin/python -m tools.campaign handoff core-study-strategy-dev --agent journey-plan --case PL01
+```
+
+Use a unique campaign ID for each run. The existing target, account, budget and
+review requirements apply before submitting work.
+
+## Conversation deletion with linked work
+
+CV06 starts from the Chat sidebar's confirmation dialog. Use a disposable Chat
+with a linked Study or Strategy and an independently saved Space copy. Check
+that the dialog gives a direct way to review the affected work, including when
+the scope check is blocked. Close or return and verify the scope again. Verify
+confirmed deletion only on the disposable fixture, then reopen the saved copy.
+Repeat with a full recent list and a collapsed group. Verify that the sidebar
+keeps the same visible neighborhood while the deletion is reconciled. Record
+which IDs, group membership and expansion states changed across the refresh.
 
 ## Cloud-only expectations
 
