@@ -47,13 +47,31 @@ def record(c, refs, criterion="U12", status="pass", attempt="attempt-one"):
 def test_fresh_catalogue_does_not_import_historical_passes(tmp_path):
     c = Campaign.create(tmp_path, "fresh", "local")
     snapshot = c.snapshot()
-    assert len(snapshot["cases"]) == 74
-    assert snapshot["counts"] == {"not_run": 74}
+    assert len(snapshot["cases"]) == 78
+    assert snapshot["counts"] == {"not_run": 78}
     assert {a["status"] for a in snapshot["agents"]} == {"unassigned"}
     assert not snapshot["findings"]
     assert snapshot["gates"] == {"target_ready": "pending", "account_ready": "pending"}
     with pytest.raises(FileExistsError):
         Campaign.create(tmp_path, "fresh", "local")
+
+
+def test_core_release_journeys_have_browser_handoffs(tmp_path):
+    cases = {
+        "PL01": "journey-plan",
+        "PL04": "journey-plan",
+        "PL03": "journey-plan",
+        "PL05": "journey-plan",
+        "RS05": "journey-results",
+        "CV05": "journey-chat",
+    }
+    campaign = Campaign.create(tmp_path, "core-release", "dev", case_ids=list(cases))
+    for case, lead in cases.items():
+        instructions = handoff(campaign, lead, case)
+        assert "Drive this case in the signed-in Portal" in instructions
+        assert "matching native receipts" in instructions
+        assert "Use tools.agent_testing for readback or evidence collection" in instructions
+    assert campaign.snapshot()["counts"] == {"not_run": len(cases)}
 
 
 def test_explicit_unlimited_budget_retains_authorization(setup):

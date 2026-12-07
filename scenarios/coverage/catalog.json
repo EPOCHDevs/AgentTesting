@@ -346,13 +346,38 @@
       ]
     },
     {
+      "id": "CV05",
+      "family": "CV",
+      "phase": "P1",
+      "agent_id": "journey-chat",
+      "title": "Ask about the result currently on screen",
+      "browser_journey": true,
+      "journey": "What was the highest closing price in this run?",
+      "acceptance": "Type an ordinary follow-up in Chat with a completed Study result selected. Ask for one fact already present in its chart, table or findings. The answer uses that exact run and agrees with its saved rows. The dashboard and selected period remain visible. Neither the definition nor the numerical execution count changes. Check the corresponding read-only question on a Strategy result separately.",
+      "patterns": [
+        "identity",
+        "one-primary",
+        "navigation"
+      ],
+      "suggested_checks": [
+        "G05",
+        "G08",
+        "U05",
+        "U08",
+        "C01",
+        "C03",
+        "C06"
+      ]
+    },
+    {
       "id": "PL01",
       "family": "PL",
       "phase": "P1",
       "agent_id": "journey-plan",
       "title": "Build, save and run the intended plan",
+      "browser_journey": true,
       "journey": "Build a study of SPY daily closes over the agreed period and show a chart and summary table.",
-      "acceptance": "Initial question, objective, scoped sources and named outputs are inspectable. Native validation/save precede execution of that exact revision; a failed build retains the draft and never falls back to an older build.",
+      "acceptance": "Start a new Chat and complete a regular Study through the visible planning and run flow. Initial question, objective, scoped sources and named outputs are inspectable. Native validation and save precede one execution of that exact revision. Verify published output and open the resulting dashboard in the same release cohort. Its chart and table agree with the saved period and sampled native rows. A failed build retains the draft and never falls back to an older build.",
       "patterns": [
         "convert",
         "combined-tool",
@@ -364,10 +389,12 @@
         "ST01"
       ],
       "suggested_checks": [
+        "G05",
         "U02",
         "U03",
         "U04",
         "U07",
+        "U08",
         "C01",
         "C02",
         "C03",
@@ -407,9 +434,10 @@
       "family": "PL",
       "phase": "P1",
       "agent_id": "journey-plan",
-      "title": "Run with exact typed options",
+      "title": "Rerun a Study from Run options",
+      "browser_journey": true,
       "journey": "Run the same saved study with the new date range and parameter value we agreed.",
-      "acceptance": "Compiler types, bounds, units, defaults, zero/Off/null/omitted remain distinct. One accepted execution-only request retains captured inputs and invokes no author. Invalid inputs create no run.",
+      "acceptance": "From the saved Study dashboard, use Run options to change Period and a declared calculation parameter. One accepted execution-only request carries both changes and retains other captured inputs. The new dashboard opens after publication, with values corresponding to both changes. The earlier result stays selectable. Compiler types, bounds, units, defaults, zero/Off/null/omitted remain distinct. Invalid inputs create no run.",
       "patterns": [
         "options",
         "invalid-work"
@@ -419,14 +447,68 @@
         "VA03"
       ],
       "suggested_checks": [
+        "G05",
         "U04",
         "U06",
+        "U08",
         "U09",
         "U12",
         "C01",
         "C02",
         "C03",
-        "C08"
+        "C08",
+        "C09"
+      ]
+    },
+    {
+      "id": "PL04",
+      "family": "PL",
+      "phase": "P1",
+      "agent_id": "journey-plan",
+      "title": "Build and open the first Strategy backtest",
+      "browser_journey": true,
+      "journey": "Backtest buying SPY when 2-day RSI falls below 10 and exiting when it goes above 70, from 2020 through 2024.",
+      "acceptance": "Start a new Chat, settle the run assumptions and build one primary Strategy. The completed backtest uses the accepted period, rules, costs and canonical asset identity. Confirm publication of the standard dashboard and open it in the browser, including the Trades tab, allocation, position timeline and profitability when populated. Independently check representative values. A newly calculated result is required on the exact target under test.",
+      "patterns": [
+        "convert",
+        "combined-tool",
+        "identity"
+      ],
+      "suggested_checks": [
+        "G02",
+        "G05",
+        "G07",
+        "U02",
+        "U07",
+        "U08",
+        "C02",
+        "C03",
+        "C09"
+      ]
+    },
+    {
+      "id": "PL05",
+      "family": "PL",
+      "phase": "P1",
+      "agent_id": "journey-plan",
+      "title": "Rerun a Strategy with a changed rule setting",
+      "browser_journey": true,
+      "journey": "Try entering below RSI 15 on the same backtest.",
+      "acceptance": "Use the declared runtime entry threshold in Run options on the completed Strategy. Keep Period, lookback, exit threshold, cash, timing and costs at their captured values. One new execution of the same definition publishes and opens its performance and Trades. Run history marks the new execution Latest and the original is selectable with the previous threshold and results.",
+      "patterns": [
+        "options",
+        "identity",
+        "navigation"
+      ],
+      "suggested_checks": [
+        "G05",
+        "G07",
+        "U04",
+        "U08",
+        "U09",
+        "C02",
+        "C03",
+        "C09"
       ]
     },
     {
@@ -537,6 +619,30 @@
         "C07",
         "C08",
         "C09"
+      ]
+    },
+    {
+      "id": "RS05",
+      "family": "RS",
+      "phase": "P1",
+      "agent_id": "journey-results",
+      "title": "Save a result to Space and find it again",
+      "browser_journey": true,
+      "journey": "Save this so I can open it from Space tomorrow.",
+      "acceptance": "Use Save to Space on the latest completed result of a Study and a Strategy in Chat. Reopen each from its own Space tab in a fresh browser visit. Its title, type, definition, execution and active period match the saved result. The dashboard and Run options are usable, and an existing previous result can be opened from history. Save and reopen each leave native execution counts unchanged. Record Study and Strategy observations separately.",
+      "patterns": [
+        "navigation",
+        "identity"
+      ],
+      "suggested_checks": [
+        "G10",
+        "U02",
+        "U04",
+        "U05",
+        "U08",
+        "U09",
+        "C01",
+        "C03"
       ]
     },
     {

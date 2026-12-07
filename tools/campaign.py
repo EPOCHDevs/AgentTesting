@@ -449,6 +449,9 @@ def handoff(campaign, agent_id, case_id):
             lines += ["Drive the declared MCP protocol harness, Claude Code or Codex client against the frozen endpoint; retain actual MCP calls/results and human decisions.",
                       "Freeze driver/client/model/tool-manifest identities and request/time/cost limits. Use separate campaigns for separate drivers.",
                       "tools.agent_testing ask/answer bypasses MCP and cannot prove this journey. No MCP orchestration runner is implied by this handoff."]
+        elif campaign.cases[case_id].get("browser_journey"):
+            lines += ["Drive this case in the signed-in Portal using the visible controls. Retain the browser evidence alongside the matching native receipts.",
+                      "Use tools.agent_testing for readback or evidence collection. An ask/answer replay or saved-output read alone does not pass this browser journey."]
         else:
             lines += [f"Run/capture with existing tools.agent_testing --env {campaign.meta['environment']} and --owner {agent_id} --scenario {case_id}; only ask/answer start model work."]
     if agent_id == "campaign-review":
