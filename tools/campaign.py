@@ -449,6 +449,10 @@ def handoff(campaign, agent_id, case_id):
             lines += ["Drive the declared MCP protocol harness, Claude Code or Codex client against the frozen endpoint; retain actual MCP calls/results and human decisions.",
                       "Freeze driver/client/model/tool-manifest identities and request/time/cost limits. Use separate campaigns for separate drivers.",
                       "tools.agent_testing ask/answer bypasses MCP and cannot prove this journey. No MCP orchestration runner is implied by this handoff."]
+        elif campaign.cases[case_id]["family"] == "AP":
+            lines += ["Run the public API in an actual Python notebook kernel with separate Ask, Wait and Read cells. Record the accepted request before waiting.",
+                      "Review notebook evidence first. Record Playground and cURL evidence separately for the checks that cover them.",
+                      "Keep internal IDs in private evidence. Put the observed conversation and saved-answer checks in the last notebook cell."]
         else:
             lines += [f"Run/capture with existing tools.agent_testing --env {campaign.meta['environment']} and --owner {agent_id} --scenario {case_id}; only ask/answer start model work."]
     if agent_id == "campaign-review":

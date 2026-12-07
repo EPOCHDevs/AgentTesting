@@ -60,7 +60,7 @@
       "id": "AP",
       "title": "API Playground and public clients",
       "agent_id": "journey-api",
-      "context": "Complete one declared request through Playground, copied cURL and copied Python in an executed notebook. Assess the same frozen intent, outputs and recovery contract; keep simulated, live service and browser evidence distinct."
+      "context": "Use executed Python notebooks to review positive public API capabilities, then recovery. Record Playground and cURL results separately when covered. Pin the intent, source scope and saved answers for every attempt."
     },
     {
       "id": "MC",
@@ -253,7 +253,7 @@
     },
     {
       "id": "journey-api",
-      "scope": "API Playground, generated cURL and Python notebook execution; public one-shot outcomes and cross-surface recovery",
+      "scope": "Notebook-first public API capabilities, saved research and study reuse, then one-shot errors and recovery; API Playground and cURL checks where declared",
       "section": "AP"
     },
     {
@@ -1226,6 +1226,192 @@
       ]
     },
     {
+      "id": "AP09",
+      "family": "AP",
+      "phase": "P1",
+      "agent_id": "journey-api",
+      "title": "Return the requested combination of text, JSON and tables",
+      "journey": "For the 200-session trend rule on AAPL, compare the strategy with buy-and-hold over the same dates. Give me a short brief, a JSON object I can use in another application, and tables of performance and trade counts.",
+      "acceptance": "Start with the existing AAPL trend-rule notebook intent and freeze its confirmed dates, data basis, execution timing and costs for the public v1 run. Exercise text plus JSON, JSON plus table, and text plus JSON plus two named tables as separately reviewed variants using the same test basis. Predeclare exact output names, types and ordering; one fixed rule and benchmark, common period, units, a nested JSON object and array, closed keys, ordered table columns and at least one declared nullable value where the source can legitimately lack an observation. The explanation must follow its requested length and ordering, and the agent must honor the specified rule and costs without adding outputs or fabricating unavailable values. Check the typed payloads against the declarations and compare values shared across prose, JSON and tables against the verified saved run. Validate the actual result and matching calculations, including lossless integer columns through the notebook's JSON and table reads. A schema-only pass or a known result from a different client is insufficient.",
+      "patterns": [
+        "options",
+        "identity",
+        "mirror"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G04",
+        "G05",
+        "G07",
+        "G08",
+        "G12",
+        "U08",
+        "C03",
+        "C09",
+        "C10",
+        "C11"
+      ]
+    },
+    {
+      "id": "AP10",
+      "family": "AP",
+      "phase": "P1",
+      "agent_id": "journey-api",
+      "title": "Turn a ranked market screen into a complete results table",
+      "journey": "Screen today's S&P 500 for stocks with at least $20 million in average daily dollar volume over the last 20 completed sessions. Rank eligible stocks by three-month price return and show the top 20. Tell me how many were screened, qualified or lacked usable data.",
+      "acceptance": "Freeze and disclose the actual current membership snapshot, closing cutoff, adjusted price basis, dollar-volume units and liquidity sample. Reuse the existing S&P 500 momentum demo's roster and ranking checks, with this case's own declared filter and period. Reproduce the eligibility, exclusions, return calculation, ranks and explicit tie order independently against retained observations. Return an ordered shortlist table and a separate coverage table; include a brief explanation of material exclusions. Check canonical listing identity, displayed tickers, typed columns, row counts, and pagination through a pinned answer version with a page size that exercises more than one page. Show fewer than 20 results when fewer qualify. A partial or unavailable roster must be visible. Changing membership basis or substituting a different universe requires a new declared case.",
+      "patterns": [
+        "discovery",
+        "identity",
+        "mirror",
+        "scope"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G11",
+        "G12",
+        "U08",
+        "U11",
+        "C02",
+        "C03",
+        "C09",
+        "C11"
+      ]
+    },
+    {
+      "id": "AP11",
+      "family": "AP",
+      "phase": "P1",
+      "agent_id": "journey-api",
+      "title": "Compare assets across markets without mixing units or clocks",
+      "journey": "Around the 2024 US CPI releases, compare the moves in S&P 500 index futures, EUR/USD, the US 10-year Treasury yield and Bitcoin. Give me a table by release and a short explanation.",
+      "acceptance": "Freeze the release calendar, observation windows and qualified provider sources for index futures, FX, rates and crypto before execution. Pin the futures series and its roll convention. Use percent returns for tradable prices and basis-point changes for yields. Show the event time and measurement windows, preserve missing instrument observations explicitly, and keep session-close and intraday observations distinguishable if declared by the plan. Read one version of the typed release table and show the sample counts. Independently verify a release spanning a US daylight-saving change and at least one row per asset class. Record disagreements and unsupported observations without fabricating a common close or silently changing vendors or sources.",
+      "patterns": [
+        "discovery",
+        "identity",
+        "scope",
+        "mirror"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G12",
+        "U08",
+        "C02",
+        "C03",
+        "C09",
+        "C11"
+      ]
+    },
+    {
+      "id": "AP12",
+      "family": "AP",
+      "phase": "P1",
+      "agent_id": "journey-api",
+      "title": "Find and use a dataset the caller has saved in Space",
+      "journey": "Use the monthly sales data in my Space. Compare net sales after refunds for the US and EU in January and February 2025, and show the result by month and region.",
+      "acceptance": "Use synthetic data under the test owner's account. Pre-save the intended dataset and a similarly named stale decoy; freeze their versions, freshness rules, month and region keys, units and an independent numeric oracle. Submit a natural query without a file, source ID or pasted rows. Verify owner-scoped search, selection and binding of the intended saved version, calculation against its actual rows, typed output, and exact lineage. Run a separate variant starting with the same synthetic file in the supported upload/save flow, then discover the saved dataset again by description in a new request. Where review is required, record the actual decision before the save. Keep the two variants distinct. Unavailable import or search capability remains an open result; supplying the answer's rows or a source handle does not prove Space discovery. Use AP08 for the separate cross-account isolation check.",
+      "patterns": [
+        "discovery",
+        "space",
+        "permissions",
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G08",
+        "G09",
+        "G10",
+        "U06",
+        "U08",
+        "U11",
+        "C01",
+        "C03",
+        "C05",
+        "C09",
+        "C11"
+      ]
+    },
+    {
+      "id": "AP13",
+      "family": "AP",
+      "phase": "P1",
+      "agent_id": "journey-api",
+      "title": "Continue research from a fresh notebook session",
+      "journey": "Use the earlier sales analysis and the same data and period. Explain which region drove the change, and return a small JSON summary.",
+      "acceptance": "Start one owned research conversation with a caller-chosen conversation_key, using the approved AP12 synthetic dataset; record the selected dataset version, date window and first saved answer. Open a fresh notebook kernel and continue using the same key. The follow-up supplies only the change in question and output format. Verify a distinct operation on the same thread, retention of the chosen dataset version and period, and exact agreement with the first answer where values overlap. If the follow-up can use saved rows, verify no replacement study or source refresh occurred. Keep the original answer and reopen it by version. Record the intentionally retained conversation during its continuation window and check expiry separately from ordinary one-shot cleanup. Use AP06 for a separate execution of the returned saved study with new dates.",
+      "patterns": [
+        "history",
+        "reconnect",
+        "space",
+        "identity"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G02",
+        "G05",
+        "G08",
+        "G09",
+        "G10",
+        "G12",
+        "U08",
+        "U09",
+        "C01",
+        "C03",
+        "C08",
+        "C09",
+        "C11"
+      ]
+    },
+    {
+      "id": "AP06",
+      "family": "AP",
+      "phase": "P1",
+      "agent_id": "journey-api",
+      "title": "Run new dates while preserving the original answer",
+      "journey": "Keep the completed study and answer. Run that saved study for the new agreed dates and let me reopen the answer as originally asked.",
+      "acceptance": "After compatible research completes, use Playground date controls and the corresponding copied execution block in cURL/notebook. Isolate the execution-only step from the complete example first creating research. One explicit rerun uses the exact accepted study and dates without reauthoring; invalid dates create no execution. As asked and the new run retain distinct pinned response versions through Recent, deep links, reload and read cells. Reconcile outputs to each period. Numerical completion without required answer delivery remains visible. Count any deliberately rerun create cell as new research rather than claiming execution-only parity. In the notebook-first capability campaign, pass the exact returned reusable_study to the public execution call from a fresh kernel. Reopen the original answer separately by version and verify no new research or authoring was admitted.",
+      "patterns": [
+        "options",
+        "history",
+        "reconnect"
+      ],
+      "reworked_from": [],
+      "suggested_checks": [
+        "G03",
+        "G05",
+        "G09",
+        "G12",
+        "U04",
+        "U07",
+        "U08",
+        "U09",
+        "U12",
+        "C02",
+        "C03",
+        "C07",
+        "C08",
+        "C09",
+        "C11"
+      ]
+    },
+    {
       "id": "AP03",
       "family": "AP",
       "phase": "P1",
@@ -1311,38 +1497,6 @@
       ]
     },
     {
-      "id": "AP06",
-      "family": "AP",
-      "phase": "P1",
-      "agent_id": "journey-api",
-      "title": "Run new dates while preserving the original answer",
-      "journey": "Keep the completed study and answer. Run that saved study for the new agreed dates and let me reopen the answer as originally asked.",
-      "acceptance": "After compatible research completes, use Playground date controls and the corresponding copied execution block in cURL/notebook. Isolate the execution-only step from the complete example first creating research. One explicit rerun uses the exact accepted study and dates without reauthoring; invalid dates create no execution. As asked and the new run retain distinct pinned response versions through Recent, deep links, reload and read cells. Reconcile outputs to each period. Numerical completion without required answer delivery remains visible. Count any deliberately rerun create cell as new research rather than claiming execution-only parity.",
-      "patterns": [
-        "options",
-        "history",
-        "reconnect"
-      ],
-      "reworked_from": [],
-      "suggested_checks": [
-        "G03",
-        "G05",
-        "G09",
-        "G12",
-        "U04",
-        "U07",
-        "U08",
-        "U09",
-        "U12",
-        "C02",
-        "C03",
-        "C07",
-        "C08",
-        "C09",
-        "C11"
-      ]
-    },
-    {
       "id": "AP07",
       "family": "AP",
       "phase": "P1",
@@ -1376,7 +1530,7 @@
       "agent_id": "journey-api",
       "title": "Preserve ownership and secrets across clients and notebook reopen",
       "journey": "Reopen my saved answer from Playground and a fresh notebook kernel, and verify that an explicitly authorized second test account cannot read it.",
-      "acceptance": "Across Playground, cURL and Python, inject credentials through the approved environment/secret mechanism and retain no bearer/API key in copied examples, notebook source/outputs, history, screenshots or shared reports. Missing/expired credentials and foreign research/answer/version references fail clearly without creating work or leaking cached content. A fresh notebook kernel reopens the pinned answer using recorded IDs and compatible installed SDKs; it must not depend on stale in-memory variables or re-execute the create cell to recover. Freeze explicit second-account authority, package/import identity and cell execution evidence; absent authorized fixtures remain blocked.",
+      "acceptance": "Across Playground, cURL and Python, inject credentials through the approved environment/secret mechanism and retain no bearer/API key in copied examples, notebook source/outputs, history, screenshots or shared reports. Missing/expired credentials and foreign research/answer/version references fail clearly without creating work or leaking cached content. A fresh notebook kernel reopens the pinned answer using recorded IDs and compatible installed SDKs; it must not depend on stale in-memory variables or re-execute the create cell to recover. Freeze explicit second-account authority, package/import identity and cell execution evidence; absent authorized fixtures remain blocked. When verifying AP12 for customer sharing, also confirm that the authorized second test account cannot discover or read the fixture dataset from the first account’s private Space.",
       "patterns": [
         "permissions",
         "history",

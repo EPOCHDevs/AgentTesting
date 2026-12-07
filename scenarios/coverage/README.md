@@ -5,7 +5,7 @@ agent folders, three assessment bars and related error reports. It is an offline
 snapshot, regenerated after each ledger update. Reload the view to see updates.
 `report` also refreshes it without starting services or model work.
 
-**Definitions:** [catalog.json](catalog.json) is the single source for **72
+**Definitions:** [catalog.json](catalog.json) is the single source for **79
 journeys, 11 workstreams, 36 checks and 38 assignment slots**. Old results are not
 imported. Detailed conditions appear under each dashboard row. Old scenario IDs
 are provenance only; they do not grant passing coverage for untested variants.
@@ -25,58 +25,65 @@ failures must show an error, with no browser-print fallback. Existing campaigns
 keep their frozen catalogues and evidence: record this owner-approved environment
 boundary in the next plan/review rather than rewriting historical results.
 
-## API Playground, cURL and Python notebooks
+## Public API capabilities in notebooks
 
-The **AP** family, owned by `journey-api`, covers the Playground and its copied
-examples. Definitions and expected outcomes remain in `catalog.json`; this is
-the execution protocol, not a second results ledger. Existing campaign snapshots
-keep their frozen case sets. Start a new campaign to select AP01–AP08.
+Use an executed Python notebook as the primary review artifact. Run the positive
+customer workflows before recovery and edge cases. `catalog.json` defines the
+cases. Preserve the frozen definitions and evidence in existing campaigns.
 
-For each AP case, freeze the same intended request, context, output declarations
-and fixture for **Playground**, **generated cURL**, and **generated Python in a
-real notebook kernel**. Record the outcome for each surface separately; one
-working client cannot pass all three. Freeze exact origins, Portal/API/SDK/native
-revisions, Python/kernel/import identities and the authorized budget first.
-Distinct intentional submissions normally have distinct operation IDs; compare
-contract semantics and pinned values rather than IDs or model wording.
+| Order | Notebook group | Case | What the notebook must demonstrate |
+| --- | --- | --- | --- |
+| 1 | First answers | AP01, AP02 | Start with an owned request, follow its progress, and reopen a saved answer. Show a plain answer and then a summary with a typed volatility table. |
+| 2 | Structured answers | AP09 | Ask for combinations of text, nested JSON, and named tables. Check instructions, schema, units, ordering, and agreement across the outputs from the same run. |
+| 3 | Research across markets | AP10 | Turn an S&P 500 screen into an ordered, paged shortlist and a separate table of coverage and exclusions. |
+| 4 | Research across markets | AP11 | Compare one set of events across equity futures, FX, rates and crypto. Verify observation windows, return and yield units, and missing data. |
+| 5 | Your data and repeatable work | AP12 | Find a synthetic dataset by description in the caller's Space, pick the correct saved version over a stale match, and use its rows. Test upload and save separately before repeating discovery. |
+| 6 | Your data and repeatable work | AP13 | Reopen a notebook, use the same `conversation_key`, and ask a follow-up without repeating the data source or dates. Verify a new request on the same thread and retain both answers. |
+| 7 | Your data and repeatable work | AP06 | Pass the returned `reusable_study` to `epoch.executions.create(study=..., start=..., end=...)`. Check the changed period, reuse of the definition and sources, and continued access to the original answer. |
+| 8 | Recovery and access | AP03, AP04, AP05, AP07, AP08 | Test corrections, typed failures, reconnects, interaction modes, and cross-account access after the positive paths. |
 
-Run the copied example, rather than a hand-written equivalent. The notebook
-must retain executed cell inputs, outputs, execution order, package versions and
-the exact research/answer/version references. A code preview, import-only check
-or unexecuted `.ipynb` does not pass. Record any setup, supported local-origin
-binding or returned-ID placeholder substitution; repairing imports, API calls or
-request semantics to get a green run is a finding against the copied example.
-Splitting documented Ask/Run/Read blocks into cells is allowed. Separate read
-cells may inspect the retained typed error, schema and all pinned result rows.
+Use the S&P 500 momentum and AAPL trend-rule examples in EpochSDK's
+`examples/notebooks/demos` as starting points. Their earlier evidence belongs to
+the recorded interfaces and revisions. For a current acceptance claim, run the
+declared workflow against the public API again. Record the Space case as blocked
+if the intended source or upload/save workflow is unavailable.
 
-Retain redacted cURL request/response and event captures, the executed notebook,
-browser interactions and screenshots, independent result calculations and native
-admission/effect counts as appropriate. Keep keys/tokens out of source, notebook
-outputs and shared reports. Re-executing a create cell or **Run All** can create
-new paid work; it is not a read-only reconnect. Only a declared supported fixed
-idempotency key may establish replay. Other criterion reviewers reuse the case
-lead's evidence instead of submitting their own duplicate runs.
+Keep **Ask**, **Wait**, and **Read** in separate cells. Save the accepted request
+identity before waiting so a stopped notebook can reconnect without submitting
+another request. Preserve exact operation, source, saved-answer and version
+references in private evidence, along with deployed revisions, dependencies,
+full table pages and independent checks. Use the generated Python unchanged when
+testing Playground's copy action. Record Playground and cURL checks separately
+when the case calls for those surfaces. A notebook run alone covers the notebook.
+Use labelled simulations such as `/dev/api-playground` only for UI checks, and
+record any live execution gap.
 
-The public Playground is currently gated. `/dev/api-playground` and
-`?failure=clarification` are labelled simulations: they can establish controlled
-rendering/actions, never live API, discovery, notebook or native completion. The
-one-shot migration also requires compatible Backend, Platform, SDK and AI
-targets. Record missing readiness as blocked; do not enable the feature, replace
-the default stack, or mark the migration accepted from this scenario addition.
-Retain the observed phone-width shell clipping as a UI gap until verified fixed.
-Discovery-disable controls remain future work under ENG-3188.
+Check retention in the last cell. For a completed one-shot request, observe
+temporary conversation expiry and reopen the same saved answer afterward. A
+keyed conversation deliberately stays available for follow-ups. Verify reuse
+within its retention window and check expiry separately. A saved-study rerun
+uses a reusable study handle and does not require an active conversation.
 
-Creating a campaign is offline and does not run these cases:
+For a future customer pack, group the signed-off notebooks under **First
+answers**, **Structured answers**, **Research across markets**, and **Your data
+and repeatable work**. Show the question, inline progress, result and a short
+sign-off. Use synthetic data for the Space group and review any market data for
+sharing rights. Keep credentials, account identifiers, internal URLs, raw
+operation IDs and private traces in internal evidence. Package any required
+sample files with setup instructions so each example is usable in a fresh
+notebook. Publish only after review.
+
+Create the capability campaign independently of recovery. Initializing it is
+offline:
 
 ```bash
-.venv/bin/python -m tools.campaign init api-playground-local-20261123 --env local-up \
-  --case AP01 --case AP02 --case AP03 --case AP04 \
-  --case AP05 --case AP06 --case AP07 --case AP08
-.venv/bin/python -m tools.campaign handoff api-playground-local-20261123 --agent journey-api --case AP01
+.venv/bin/python -m tools.campaign init api-capabilities-dev-20261207 --env dev \
+  --case AP09 --case AP10 --case AP11 --case AP12 --case AP13 --case AP06
+.venv/bin/python -m tools.campaign handoff api-capabilities-dev-20261207 --agent journey-api --case AP09
 ```
 
-Use a new campaign ID if that one exists. Readiness/account gates, a frozen plan,
-explicit fixture/budget authority and independent review still apply.
+The selected cases follow the order in the catalogue. Use a fresh campaign ID
+and verify target, account, input authority and budget before running.
 
 ## MCP workflow and response shapes
 
