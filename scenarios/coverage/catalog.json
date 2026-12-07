@@ -377,7 +377,7 @@
       "title": "Review linked work before deleting a conversation",
       "browser_journey": true,
       "journey": "Open Delete conversation for an owned Chat that has a linked Study or Strategy and an independently saved Space copy.",
-      "acceptance": "The confirmation names the affected linked work and offers a Review action that opens the exact Study or Strategy. If the deletion scope cannot be verified, the dialog explains the blocker and offers a way to review any known linked work without making it deletable. Returning to the dialog rechecks scope. Cancellation preserves everything. Verify exact confirmed deletion only with disposable fixtures, and verify the independently saved Space copy and unrelated work are still accessible.",
+      "acceptance": "The confirmation names the affected linked work and offers a Review action that opens the exact Study or Strategy. If the deletion scope cannot be verified, the dialog explains the blocker and offers a way to review any known linked work without making it deletable. Returning to the dialog rechecks scope. Cancellation preserves everything. Verify exact confirmed deletion only with disposable fixtures, and verify the independently saved Space copy and unrelated work are still accessible. With the recent list full, delete a disposable row while scrolled and with a group collapsed. Check that revalidation preserves the scroll position, group expansion and relative order of surviving rows. Older rows can be reached without unrelated sections appearing or disappearing during the deletion.",
       "patterns": [
         "scope",
         "identity",

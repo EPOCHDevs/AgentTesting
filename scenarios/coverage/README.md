@@ -62,6 +62,9 @@ with a linked Study or Strategy and an independently saved Space copy. Check
 that the dialog gives a direct way to review the affected work, including when
 the scope check is blocked. Close or return and verify the scope again. Verify
 confirmed deletion only on the disposable fixture, then reopen the saved copy.
+Repeat with a full recent list and a collapsed group. Verify that the sidebar
+keeps the same visible neighborhood while the deletion is reconciled. Record
+which IDs, group membership and expansion states changed across the refresh.
 
 ## Cloud-only expectations
 
