@@ -540,6 +540,31 @@
       ]
     },
     {
+      "id": "RS06",
+      "family": "RS",
+      "phase": "P1",
+      "agent_id": "journey-results",
+      "title": "Show six CPI sample sizes on the saved grouped chart",
+      "journey": "In one grouped bar chart, compare average 60-minute price moves in 2-, 5-, 10- and 30-year Treasury futures and E-mini S&P 500 futures after U.S. headline monthly CPI beats or misses consensus. Compare 2017–2020, 2021–2023 and 2024 onward. Use the same matched releases across all five futures, label sample sizes, and show moves in price basis points.",
+      "acceptance": "Start from the saved five-futures CPI result with the selected first-hour grouped bar chart and its matched-release count table. The first Terminal request saves all six era-by-surprise counts on that chart, with the same execution, chart, signed averages, units and matched cohort. Verify the visible chart after reopening and confirm exactly one accepted output revision with zero study reruns or new market-data acquisitions. See ../user-witnesses/cpi-saved-chart-sample-sizes-20261207.json.",
+      "patterns": [
+        "identity",
+        "output-edits"
+      ],
+      "reworked_from": [
+        "RS01",
+        "RE03",
+        "FU13"
+      ],
+      "suggested_checks": [
+        "G05",
+        "U01",
+        "U08",
+        "U09",
+        "C03"
+      ]
+    },
+    {
       "id": "DT01",
       "family": "DT",
       "phase": "P1",
