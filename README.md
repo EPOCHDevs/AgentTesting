@@ -13,7 +13,7 @@ conversations and reviewing the evidence behind their results.
 | `scenarios/` | Role briefs, opening questions, phased workflow coverage and known exclusions |
 | `campaigns/` | Assignments, coverage and attempt records |
 | `tools/` | Conversation and evidence helpers |
-| `notebooks/` | Review views and examples |
+| [API notebooks](notebooks/api-playground/) | Executed examples and scenario reviews |
 
 For context delivery and saving timings, use the
 [read-only capture report](tools/context_observability.md). It joins explicit
