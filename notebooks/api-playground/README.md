@@ -14,3 +14,7 @@ and **Read** in order. The **Ask** cell sends a request.
 The final cell records verification for the saved example. The inline progress
 display shown in these examples was verified with the notebook progress update
 to the SDK.
+
+Keep [AP03's request file](AP03-request.json) next to its notebook when exporting
+the folder. The notebook shows the study settings and loads the exact output
+schemas from that file.

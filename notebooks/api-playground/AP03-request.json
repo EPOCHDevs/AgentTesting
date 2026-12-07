@@ -1,0 +1,247 @@
+{
+  "task": "Would a simple 200-day trend filter have improved AAPL's risk and return versus buy-and-hold over 2016–2025?",
+  "context": [
+    "Use Barchart daily USD AAPL OHLC and its associated corporate action inputs. The feed does not verify exact regular-session or opening-auction prints.",
+    "Hold AAPL when its completed daily close is above its 200-session SMA, otherwise cash. Act at the next vendor daily open; keep the rule fixed.",
+    "Start with USD 1 million, no leverage or shorting, 10 bps each way, no additional slippage and zero cash interest. The comparator is gross dividend-inclusive buy-and-hold.",
+    "Use one executed strategy and derive the gross buy-and-hold benchmark on the same evaluation window. Report closed trades from the executed strategy. Leave the analytical benchmark's closed trade count null.",
+    "Return only the declared outputs, in the order requested. Use fractions for performance fields. The trend_filter row comes first, then buy_and_hold."
+  ],
+  "parameters": {
+    "period": {
+      "start": "2016-01-01",
+      "end": "2025-12-31"
+    },
+    "execution": {
+      "cash": 1000000,
+      "currency": "USD",
+      "commission": {
+        "model": {
+          "type": "Bps",
+          "args": {
+            "bps": 10.0
+          }
+        }
+      },
+      "slippage": {
+        "model": {
+          "type": "None",
+          "args": {}
+        }
+      }
+    }
+  },
+  "outputs": [
+    {
+      "name": "trader_conclusion",
+      "type": "text",
+      "format": "plain",
+      "instructions": "One plain paragraph of at most 120 words. First compare maximum drawdown of the two portfolios, then compare total return, using figures from the study. Mention the next available vendor open, 10 bps each way, zero cash interest and the gross dividend-inclusive benchmark. State the limit on identifying exact opening-auction prints. Do not format a table or make a trading recommendation."
+    },
+    {
+      "name": "strategy_summary",
+      "type": "json",
+      "description": "The same performance values plus the fixed rule and cost assumptions.",
+      "schema": {
+        "type": "object",
+        "description": "Fixed-rule strategy summary.",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "US ticker.",
+            "const": "AAPL"
+          },
+          "sma_sessions": {
+            "type": "integer",
+            "description": "Fixed moving-average length.",
+            "const": 200
+          },
+          "trade_timing": {
+            "type": "string",
+            "description": "Orders use the next available vendor daily open; no verified opening-auction claim.",
+            "const": "next_session_open"
+          },
+          "transaction_cost_bps": {
+            "type": "number",
+            "description": "One-way all-in modeled native commission rate.",
+            "const": 10
+          },
+          "cash_interest_rate": {
+            "type": "number",
+            "description": "Annual cash interest assumption.",
+            "const": 0
+          },
+          "benchmark_basis": {
+            "type": "string",
+            "description": "Gross analytical benchmark convention.",
+            "const": "gross_buy_and_hold_total_return"
+          },
+          "strategy": {
+            "type": "object",
+            "description": "Actual executed-account metrics, matching the trend_filter table row.",
+            "properties": {
+              "total_return": {
+                "type": "number",
+                "description": "Cumulative account return for the strategy; gross total return for the analytical benchmark. Stored as a fraction.",
+                "minimum": -1
+              },
+              "annualized_return": {
+                "type": "number",
+                "description": "Compound annual growth rate over the common evaluation window. Stored as a fraction.",
+                "minimum": -1
+              },
+              "annualized_volatility": {
+                "type": "number",
+                "description": "Sample standard deviation of daily account returns times sqrt(252). Stored as a fraction.",
+                "minimum": 0
+              },
+              "maximum_drawdown": {
+                "type": "number",
+                "description": "Minimum wealth / running peak - 1; non-positive. Stored as a fraction.",
+                "minimum": -1,
+                "maximum": 0
+              }
+            },
+            "required": [
+              "total_return",
+              "annualized_return",
+              "annualized_volatility",
+              "maximum_drawdown"
+            ],
+            "additionalProperties": false
+          },
+          "benchmark": {
+            "type": "object",
+            "description": "Analytical benchmark metrics, matching the buy_and_hold table row.",
+            "properties": {
+              "total_return": {
+                "type": "number",
+                "description": "Cumulative account return for the strategy; gross total return for the analytical benchmark. Stored as a fraction.",
+                "minimum": -1
+              },
+              "annualized_return": {
+                "type": "number",
+                "description": "Compound annual growth rate over the common evaluation window. Stored as a fraction.",
+                "minimum": -1
+              },
+              "annualized_volatility": {
+                "type": "number",
+                "description": "Sample standard deviation of daily account returns times sqrt(252). Stored as a fraction.",
+                "minimum": 0
+              },
+              "maximum_drawdown": {
+                "type": "number",
+                "description": "Minimum wealth / running peak - 1; non-positive. Stored as a fraction.",
+                "minimum": -1,
+                "maximum": 0
+              }
+            },
+            "required": [
+              "total_return",
+              "annualized_return",
+              "annualized_volatility",
+              "maximum_drawdown"
+            ],
+            "additionalProperties": false
+          },
+          "trade_counts": {
+            "type": "array",
+            "description": "Two rows in order: trend_filter then buy_and_hold.",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant": {
+                  "type": "string",
+                  "enum": [
+                    "trend_filter",
+                    "buy_and_hold"
+                  ]
+                },
+                "closed_trades": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Count of closed trades for the executed strategy. Null for the analytical benchmark."
+                }
+              },
+              "required": [
+                "variant",
+                "closed_trades"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "asset",
+          "sma_sessions",
+          "trade_timing",
+          "transaction_cost_bps",
+          "cash_interest_rate",
+          "benchmark_basis",
+          "strategy",
+          "benchmark",
+          "trade_counts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "performance",
+      "type": "table",
+      "description": "Executed strategy versus the gross analytical buy-and-hold benchmark.",
+      "schema": [
+        {
+          "name": "variant",
+          "type": "string",
+          "description": "trend_filter or buy_and_hold; in that order."
+        },
+        {
+          "name": "total_return",
+          "type": "float64",
+          "description": "Cumulative account return for the strategy; gross total return for the analytical benchmark.",
+          "unit": "fraction"
+        },
+        {
+          "name": "annualized_return",
+          "type": "float64",
+          "description": "Compound annual growth rate over the common evaluation window.",
+          "unit": "fraction"
+        },
+        {
+          "name": "annualized_volatility",
+          "type": "float64",
+          "description": "Sample standard deviation of daily account returns times sqrt(252).",
+          "unit": "fraction"
+        },
+        {
+          "name": "maximum_drawdown",
+          "type": "float64",
+          "description": "Minimum wealth / running peak - 1; non-positive.",
+          "unit": "fraction"
+        }
+      ]
+    },
+    {
+      "name": "trade_counts",
+      "type": "table",
+      "description": "Count of closed trades in the executed strategy and the analytical comparator, in that order.",
+      "schema": [
+        {
+          "name": "variant",
+          "type": "string",
+          "description": "trend_filter then buy_and_hold."
+        },
+        {
+          "name": "closed_trades",
+          "type": "int64",
+          "nullable": true,
+          "description": "Closed trades from the native strategy. Null for the analytical benchmark, which has no trade ledger."
+        }
+      ]
+    }
+  ]
+}
