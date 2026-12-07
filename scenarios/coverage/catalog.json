@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "title": "Whole-product journeys: fresh campaign plan",
-  "scope": "Draft rewritten product journeys. The previous 90 descriptions are replaced; old IDs are provenance leads only. No historical result is imported. One journey does not certify every historical method or variant. AP01–AP08 add API Playground, copied cURL and executed Python notebook journeys for new campaigns; frozen campaigns are not extended or regraded. MC01–MC14 add MCP workflow and response-shape acceptance across protocol, Claude Code and Codex, using existing domain fixtures/oracles rather than duplicating RE/RB study breadth. FU01–FU20 add futures source choice, roll handling and expiry disclosure, daily and intraday, for the temporary supervisor rule in EpochAI#1147 until ENG-3326 lands.",
+  "scope": "Draft rewritten product journeys. The previous 90 descriptions are replaced; old IDs are provenance leads only. No historical result is imported. One journey does not certify every historical method or variant. AP01–AP13 add API Playground, copied cURL and executed Python notebook journeys for new campaigns; frozen campaigns are not extended or regraded. MC01–MC14 add MCP workflow and response-shape acceptance across protocol, Claude Code and Codex, using existing domain fixtures/oracles rather than duplicating RE/RB study breadth. FU01–FU20 add futures source choice, roll handling and expiry disclosure, daily and intraday, for the temporary supervisor rule in EpochAI#1147 until ENG-3326 lands.",
   "lanes": [
     "research",
     "ui_ux",
@@ -1226,7 +1226,7 @@
       ]
     },
     {
-      "id": "AP09",
+      "id": "AP03",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1254,7 +1254,7 @@
       ]
     },
     {
-      "id": "AP10",
+      "id": "AP04",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1286,7 +1286,7 @@
       ]
     },
     {
-      "id": "AP11",
+      "id": "AP05",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1316,13 +1316,13 @@
       ]
     },
     {
-      "id": "AP12",
+      "id": "AP06",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
       "title": "Find and use a dataset the caller has saved in Space",
       "journey": "Use the monthly sales data in my Space. Compare net sales after refunds for the US and EU in January and February 2025, and show the result by month and region.",
-      "acceptance": "Use synthetic data under the test owner's account. Pre-save the intended dataset and a similarly named stale decoy; freeze their versions, freshness rules, month and region keys, units and an independent numeric oracle. Submit a natural query without a file, source ID or pasted rows. Verify owner-scoped search, selection and binding of the intended saved version, calculation against its actual rows, typed output, and exact lineage. Run a separate variant starting with the same synthetic file in the supported upload/save flow, then discover the saved dataset again by description in a new request. Where review is required, record the actual decision before the save. Keep the two variants distinct. Unavailable import or search capability remains an open result; supplying the answer's rows or a source handle does not prove Space discovery. Use AP08 for the separate cross-account isolation check.",
+      "acceptance": "Use synthetic data under the test owner's account. Pre-save the intended dataset and a similarly named stale decoy; freeze their versions, freshness rules, month and region keys, units and an independent numeric oracle. Submit a natural query without a file, source ID or pasted rows. Verify owner-scoped search, selection and binding of the intended saved version, calculation against its actual rows, typed output, and exact lineage. Run a separate variant starting with the same synthetic file in the supported upload/save flow, then discover the saved dataset again by description in a new request. Where review is required, record the actual decision before the save. Keep the two variants distinct. Unavailable import or search capability remains an open result; supplying the answer's rows or a source handle does not prove Space discovery. Use AP13 for the separate cross-account isolation check.",
       "patterns": [
         "discovery",
         "space",
@@ -1349,13 +1349,13 @@
       ]
     },
     {
-      "id": "AP13",
+      "id": "AP07",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
       "title": "Continue research from a fresh notebook session",
       "journey": "Use the earlier sales analysis and the same data and period. Explain which region drove the change, and return a small JSON summary.",
-      "acceptance": "Start one owned research conversation with a caller-chosen conversation_key, using the approved AP12 synthetic dataset; record the selected dataset version, date window and first saved answer. Open a fresh notebook kernel and continue using the same key. The follow-up supplies only the change in question and output format. Verify a distinct operation on the same thread, retention of the chosen dataset version and period, and exact agreement with the first answer where values overlap. If the follow-up can use saved rows, verify no replacement study or source refresh occurred. Keep the original answer and reopen it by version. Record the intentionally retained conversation during its continuation window and check expiry separately from ordinary one-shot cleanup. Use AP06 for a separate execution of the returned saved study with new dates.",
+      "acceptance": "Start one owned research conversation with a caller-chosen conversation_key, using the approved AP06 synthetic dataset; record the selected dataset version, date window and first saved answer. Open a fresh notebook kernel and continue using the same key. The follow-up supplies only the change in question and output format. Verify a distinct operation on the same thread, retention of the chosen dataset version and period, and exact agreement with the first answer where values overlap. If the follow-up can use saved rows, verify no replacement study or source refresh occurred. Keep the original answer and reopen it by version. Record the intentionally retained conversation during its continuation window and check expiry separately from ordinary one-shot cleanup. Use AP08 for a separate execution of the returned saved study with new dates.",
       "patterns": [
         "history",
         "reconnect",
@@ -1380,7 +1380,7 @@
       ]
     },
     {
-      "id": "AP06",
+      "id": "AP08",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1412,7 +1412,7 @@
       ]
     },
     {
-      "id": "AP03",
+      "id": "AP09",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1440,7 +1440,7 @@
       ]
     },
     {
-      "id": "AP04",
+      "id": "AP10",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1468,7 +1468,7 @@
       ]
     },
     {
-      "id": "AP05",
+      "id": "AP11",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1497,7 +1497,7 @@
       ]
     },
     {
-      "id": "AP07",
+      "id": "AP12",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
@@ -1524,13 +1524,13 @@
       ]
     },
     {
-      "id": "AP08",
+      "id": "AP13",
       "family": "AP",
       "phase": "P1",
       "agent_id": "journey-api",
       "title": "Preserve ownership and secrets across clients and notebook reopen",
       "journey": "Reopen my saved answer from Playground and a fresh notebook kernel, and verify that an explicitly authorized second test account cannot read it.",
-      "acceptance": "Across Playground, cURL and Python, inject credentials through the approved environment/secret mechanism and retain no bearer/API key in copied examples, notebook source/outputs, history, screenshots or shared reports. Missing/expired credentials and foreign research/answer/version references fail clearly without creating work or leaking cached content. A fresh notebook kernel reopens the pinned answer using recorded IDs and compatible installed SDKs; it must not depend on stale in-memory variables or re-execute the create cell to recover. Freeze explicit second-account authority, package/import identity and cell execution evidence; absent authorized fixtures remain blocked. When verifying AP12 for customer sharing, also confirm that the authorized second test account cannot discover or read the fixture dataset from the first account’s private Space.",
+      "acceptance": "Across Playground, cURL and Python, inject credentials through the approved environment/secret mechanism and retain no bearer/API key in copied examples, notebook source/outputs, history, screenshots or shared reports. Missing/expired credentials and foreign research/answer/version references fail clearly without creating work or leaking cached content. A fresh notebook kernel reopens the pinned answer using recorded IDs and compatible installed SDKs; it must not depend on stale in-memory variables or re-execute the create cell to recover. Freeze explicit second-account authority, package/import identity and cell execution evidence; absent authorized fixtures remain blocked. When verifying AP06 for customer sharing, also confirm that the authorized second test account cannot discover or read the fixture dataset from the first account’s private Space.",
       "patterns": [
         "permissions",
         "history",
@@ -1730,7 +1730,7 @@
       "agent_id": "journey-mcp",
       "title": "Continue a conversation and reopen results after expiry",
       "journey": "Continue the earlier question using the context we agreed, and keep its saved answer available when I reopen it later.",
-      "acceptance": "Distinguish a conversation_key, an ephemeral thread_id, a research ID and an idempotency key. A valid continuation shares only its intended owned context while a new request retains its own operation identity. After the declared retention boundary, an expired explicit thread reference yields the advertised error; a reusable conversation key follows its documented new-thread behavior without claiming old context survived. Saved response/version reads remain independently usable. Exercise a fresh host session, reconnect and changed topic; do not silently reauthor an old result or use another conversation to manufacture continuity. Pair with AP07 to verify the direct API/MCP interaction boundary.",
+      "acceptance": "Distinguish a conversation_key, an ephemeral thread_id, a research ID and an idempotency key. A valid continuation shares only its intended owned context while a new request retains its own operation identity. After the declared retention boundary, an expired explicit thread reference yields the advertised error; a reusable conversation key follows its documented new-thread behavior without claiming old context survived. Saved response/version reads remain independently usable. Exercise a fresh host session, reconnect and changed topic; do not silently reauthor an old result or use another conversation to manufacture continuity. Pair with AP12 to verify the direct API/MCP interaction boundary.",
       "patterns": [
         "history",
         "questions",
@@ -3086,32 +3086,32 @@
     {
       "fixture": "Missing comparison options; long guidance; missing/null optional error sections; phone viewport",
       "expected": "Terminal clarification remains readable and editable, with no answer controls or automatic retry; preserve the known viewport failure if observed",
-      "home": "AP03, AP04"
+      "home": "AP09, AP10"
     },
     {
       "fixture": "Dataset review/native pause in one-shot research; output delivery fails after successful computation",
       "expected": "Explicit terminal guidance, no auto-consent or false completed answer; native completed work remains identified",
-      "home": "AP04, AP07"
+      "home": "AP10, AP12"
     },
     {
       "fixture": "Lost create acknowledgement; identical or changed same-key replay; duplicate events; notebook read-cell rerun",
       "expected": "Recover the exact operation with measured single effects; changed input conflicts and read cells never submit work",
-      "home": "AP05"
+      "home": "AP11"
     },
     {
       "fixture": "New period, invalid date, newer answer revision and an older selected answer",
       "expected": "One explicit execution-only rerun, no authoring, original pin preserved and exact selected rows read by all clients",
-      "home": "AP06"
+      "home": "AP08"
     },
     {
       "fixture": "Forged interactive metadata/header or changed mode on a reused operation; genuine MCP question control",
       "expected": "Direct clients remain one-shot; verified conversational question resumes once under its original mode and identity",
-      "home": "AP07"
+      "home": "AP12"
     },
     {
       "fixture": "Fresh notebook kernel, missing package/key, expired key and authorized foreign-owner reference",
       "expected": "Declare setup/auth failures without hidden dependencies, secret leakage or duplicate creation; owned pinned answers reopen through supported reads",
-      "home": "AP01, AP08"
+      "home": "AP01, AP13"
     },
     {
       "fixture": "Read-only answer request versus cached host memory or a fresh research submission",

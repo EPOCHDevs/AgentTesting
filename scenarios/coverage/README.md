@@ -34,13 +34,22 @@ cases. Preserve the frozen definitions and evidence in existing campaigns.
 | Order | Notebook group | Case | What the notebook must demonstrate |
 | --- | --- | --- | --- |
 | 1 | First answers | AP01, AP02 | Start with an owned request, follow its progress, and reopen a saved answer. Show a plain answer and then a summary with a typed volatility table. |
-| 2 | Structured answers | AP09 | Ask for combinations of text, nested JSON, and named tables. Check instructions, schema, units, ordering, and agreement across the outputs from the same run. |
-| 3 | Research across markets | AP10 | Turn an S&P 500 screen into an ordered, paged shortlist and a separate table of coverage and exclusions. |
-| 4 | Research across markets | AP11 | Compare one set of events across equity futures, FX, rates and crypto. Verify observation windows, return and yield units, and missing data. |
-| 5 | Your data and repeatable work | AP12 | Find a synthetic dataset by description in the caller's Space, pick the correct saved version over a stale match, and use its rows. Test upload and save separately before repeating discovery. |
-| 6 | Your data and repeatable work | AP13 | Reopen a notebook, use the same `conversation_key`, and ask a follow-up without repeating the data source or dates. Verify a new request on the same thread and retain both answers. |
-| 7 | Your data and repeatable work | AP06 | Pass the returned `reusable_study` to `epoch.executions.create(study=..., start=..., end=...)`. Check the changed period, reuse of the definition and sources, and continued access to the original answer. |
-| 8 | Recovery and access | AP03, AP04, AP05, AP07, AP08 | Test corrections, typed failures, reconnects, interaction modes, and cross-account access after the positive paths. |
+| 2 | Structured answers | AP03 | Ask for combinations of text, nested JSON, and named tables. Check instructions, schema, units, ordering, and agreement across the outputs from the same run. |
+| 3 | Research across markets | AP04 | Turn an S&P 500 screen into an ordered, paged shortlist and a separate table of coverage and exclusions. |
+| 4 | Research across markets | AP05 | Compare one set of events across equity futures, FX, rates and crypto. Verify observation windows, return and yield units, and missing data. |
+| 5 | Your data and repeatable work | AP06 | Find a synthetic dataset by description in the caller's Space, pick the correct saved version over a stale match, and use its rows. Test upload and save separately before repeating discovery. |
+| 6 | Your data and repeatable work | AP07 | Reopen a notebook, use the same `conversation_key`, and ask a follow-up without repeating the data source or dates. Verify a new request on the same thread and retain both answers. |
+| 7 | Your data and repeatable work | AP08 | Pass the returned `reusable_study` to `epoch.executions.create(study=..., start=..., end=...)`. Check the changed period, reuse of the definition and sources, and continued access to the original answer. |
+| 8 | Recovery and access | AP09, AP10, AP11, AP12, AP13 | Test corrections, typed failures, reconnects, interaction modes, and cross-account access after the positive paths. |
+
+AP01 and AP02 retain their IDs. When reading frozen reports, use this mapping
+from the earlier IDs to the current sequence.
+
+| Earlier IDs | Current IDs |
+| --- | --- |
+| AP09, AP10, AP11, AP12, AP13 | AP03, AP04, AP05, AP06, AP07 |
+| AP06 | AP08 |
+| AP03, AP04, AP05, AP07, AP08 | AP09, AP10, AP11, AP12, AP13 |
 
 Use the S&P 500 momentum and AAPL trend-rule examples in EpochSDK's
 `examples/notebooks/demos` as starting points. Their earlier evidence belongs to
@@ -77,9 +86,9 @@ Create the capability campaign independently of recovery. Initializing it is
 offline:
 
 ```bash
-.venv/bin/python -m tools.campaign init api-capabilities-dev-20261207 --env dev \
-  --case AP09 --case AP10 --case AP11 --case AP12 --case AP13 --case AP06
-.venv/bin/python -m tools.campaign handoff api-capabilities-dev-20261207 --agent journey-api --case AP09
+.venv/bin/python -m tools.campaign init api-capabilities-ordered-dev-20261207 --env dev \
+  --case AP03 --case AP04 --case AP05 --case AP06 --case AP07 --case AP08
+.venv/bin/python -m tools.campaign handoff api-capabilities-ordered-dev-20261207 --agent journey-api --case AP03
 ```
 
 The selected cases follow the order in the catalogue. Use a fresh campaign ID
@@ -134,7 +143,7 @@ At authoring, both installed `epoch-dev` registrations selected the hosted dev
 server. Capture the actual endpoint again at readiness: a local client does not
 prove a local service target, and a dev name does not prove the latest code is
 deployed. New one-shot/mode-boundary acceptance requires the compatible service
-release described in AP07. This catalogue addition deploys nothing and claims no
+release described in AP12. This catalogue addition deploys nothing and claims no
 new live MCP acceptance.
 
 The current `tools.agent_testing ask/answer` path talks to the conversation

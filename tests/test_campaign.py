@@ -50,8 +50,8 @@ def test_fresh_catalogue_does_not_import_historical_passes(tmp_path):
     assert len(snapshot["cases"]) == 79
     assert snapshot["counts"] == {"not_run": 79}
     assert [case["id"] for case in snapshot["cases"] if case["family"] == "AP"] == [
-        "AP01", "AP02", "AP09", "AP10", "AP11", "AP12", "AP13", "AP06",
-        "AP03", "AP04", "AP05", "AP07", "AP08",
+        "AP01", "AP02", "AP03", "AP04", "AP05", "AP06", "AP07", "AP08",
+        "AP09", "AP10", "AP11", "AP12", "AP13",
     ]
     assert {a["status"] for a in snapshot["agents"]} == {"unassigned"}
     assert not snapshot["findings"]
@@ -96,8 +96,9 @@ def test_mcp_handoff_uses_the_declared_driver_instead_of_the_conversation_runner
 
 
 def test_api_handoff_starts_from_the_notebook(tmp_path):
-    c = Campaign.create(tmp_path, "api-capabilities", "dev", case_ids=["AP09"])
-    instructions = handoff(c, "journey-api", "AP09")
+    c = Campaign.create(tmp_path, "api-capabilities", "dev", case_ids=["AP03"])
+    instructions = handoff(c, "journey-api", "AP03")
+    assert "200-session trend rule on AAPL" in instructions
     assert "actual Python notebook kernel with separate Ask, Wait and Read cells" in instructions
     assert "Record the accepted request before waiting" in instructions
     assert "last notebook cell" in instructions
