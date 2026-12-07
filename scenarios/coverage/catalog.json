@@ -370,6 +370,27 @@
       ]
     },
     {
+      "id": "CV06",
+      "family": "CV",
+      "phase": "P1",
+      "agent_id": "journey-chat",
+      "title": "Review linked work before deleting a conversation",
+      "browser_journey": true,
+      "journey": "Open Delete conversation for an owned Chat that has a linked Study or Strategy and an independently saved Space copy.",
+      "acceptance": "The confirmation names the affected linked work and offers a Review action that opens the exact Study or Strategy. If the deletion scope cannot be verified, the dialog explains the blocker and offers a way to review any known linked work without making it deletable. Returning to the dialog rechecks scope. Cancellation preserves everything. Verify exact confirmed deletion only with disposable fixtures, and verify the independently saved Space copy and unrelated work are still accessible.",
+      "patterns": [
+        "scope",
+        "identity",
+        "navigation"
+      ],
+      "suggested_checks": [
+        "U05",
+        "U10",
+        "C01",
+        "C03"
+      ]
+    },
+    {
       "id": "PL01",
       "family": "PL",
       "phase": "P1",

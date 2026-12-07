@@ -5,7 +5,7 @@ agent folders, three assessment bars and related error reports. It is an offline
 snapshot, regenerated after each ledger update. Reload the view to see updates.
 `report` also refreshes it without starting services or model work.
 
-**Definitions:** [catalog.json](catalog.json) is the single source for **78
+**Definitions:** [catalog.json](catalog.json) is the single source for **79
 journeys, 11 workstreams, 36 checks and 38 assignment slots**. Old results are not
 imported. Detailed conditions appear under each dashboard row. Old scenario IDs
 are provenance only; they do not grant passing coverage for untested variants.
@@ -54,6 +54,14 @@ Create a new campaign for the target release. This only freezes the case set.
 
 Use a unique campaign ID for each run. The existing target, account, budget and
 review requirements apply before submitting work.
+
+## Conversation deletion with linked work
+
+CV06 starts from the Chat sidebar's confirmation dialog. Use a disposable Chat
+with a linked Study or Strategy and an independently saved Space copy. Check
+that the dialog gives a direct way to review the affected work, including when
+the scope check is blocked. Close or return and verify the scope again. Verify
+confirmed deletion only on the disposable fixture, then reopen the saved copy.
 
 ## Cloud-only expectations
 
