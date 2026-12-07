@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "mode": "natural_conversation_acceptance",
+  "case_ids": [
+    "RS06"
+  ],
+  "witness": {
+    "name": "CPI grouped chart with matched-release sample sizes",
+    "environment": "PROD",
+    "thread_id": "01a22e8f-13d9-77c3-ac5d-66f6d3782fc8",
+    "study_id": "f2875fcd-86e3-4799-80df-7f8df4e40869",
+    "execution_id": "a7d2adfa-5605-46f6-8ca1-a36dc66ea442",
+    "selected_chart": "How large was the first-hour move?",
+    "follow_up": "In one grouped bar chart, compare average 60-minute price moves in 2-, 5-, 10- and 30-year Treasury futures and E-mini S&P 500 futures after U.S. headline monthly CPI beats or misses consensus. Compare 2017–2020, 2021–2023 and 2024 onward. Use the same matched releases across all five futures, label sample sizes, and show moves in price basis points.",
+    "observed": "The existing chart opened. Terminal reported a failed study step and left sample sizes in the adjacent table and chat. The native execution journal stayed at revision 1 without an admitted edit."
+  },
+  "oracle": {
+    "source": "The saved matched-release count table for the exact selected result.",
+    "scope": "Compare with the authoritative table of the selected fixture. The recovered PROD table verifies the original UI values.",
+    "verify": [
+      "Each of the six labels is visible in the selected chart and identifies its era and surprise direction.",
+      "The chart opens again under the same execution and shows all six saved labels.",
+      "The signed bar data and basis-point units match the previous chart.",
+      "There is one accepted output revision and no replacement execution, rerun, vendor acquisition, retry, or repair prompt."
+    ],
+    "verified_prod_counts": {
+      "2017–2020": {
+        "beat": 11,
+        "miss": 17
+      },
+      "2021–2023": {
+        "beat": 16,
+        "miss": 9
+      },
+      "2024 onward": {
+        "beat": 8,
+        "miss": 10
+      }
+    }
+  },
+  "execution_policy": {
+    "environment": "DEV",
+    "start": "Open an owned, already completed five-futures CPI fixture with the same three eras, matched-cohort count table and grouped chart. Record its execution and output revision before sending the follow-up.",
+    "prompt": "Send the natural follow-up from the saved chart. Capture the exact prompt, visual result, before/after operation counts and the accepted revision."
+  },
+  "dev_saved_fixture": {
+    "study_id": "ecfac37e-b20e-4cde-b492-88b6d58ebf00",
+    "execution_id": "75219317-26a3-4340-a30f-d8eb0afe780d",
+    "thread_id": "01a21cb4-ccfd-7603-a597-a7b52da0a42b",
+    "chart_id": "by_surprise",
+    "count_table": "Releases behind each comparison",
+    "counts": {
+      "2017–2020": {
+        "beat": 6,
+        "miss": 15
+      },
+      "2021–2023": {
+        "beat": 12,
+        "miss": 6
+      },
+      "2024 onward": {
+        "beat": 7,
+        "miss": 7
+      }
+    },
+    "scope": "Owned, completed DEV fixture. The chart groups rows by era and surprise direction. All five markets have the same retained count within each group."
+  }
+}
