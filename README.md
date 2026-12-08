@@ -19,6 +19,9 @@ For context delivery and saving timings, use the
 [read-only capture report](tools/context_observability.md). It joins explicit
 work, execution and browser interaction IDs and keeps missing measurements visible.
 
+For Native-to-Platform migration checks, use the
+[route parity comparison](tools/route_parity.md) with saved HTTP responses.
+
 ## Workflow
 
 Choose a scenario → have a conversation → collect evidence → review → record findings.
