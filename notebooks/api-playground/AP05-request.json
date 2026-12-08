@@ -1,0 +1,99 @@
+{
+  "task": "How did E-mini S&P 500 futures, EUR/USD, the US 10-year Treasury yield, and Bitcoin move around the US CPI releases in 2024? Use releases that occurred from January through December 2024. For each release, compare the last observation at or before five minutes before the announcement with the last observation at or before one hour after it. Use an observation only if it is within five minutes of its cutoff. Give price changes in percent and yield changes in basis points. Use the front-month E-mini series and say how it rolls. Keep missing observations blank and show how many releases each market covers. I'd like the release table, a coverage table, and a short summary.",
+  "parameters": {
+    "period": {
+      "start": "2024-01-01",
+      "end": "2024-12-31"
+    }
+  },
+  "outputs": [
+    {
+      "name": "summary",
+      "type": "text",
+      "format": "plain",
+      "instructions": "Explain the cross-market results. Name the release calendar, the market data series, the futures roll convention, and any material gaps."
+    },
+    {
+      "name": "releases",
+      "type": "table",
+      "description": "One row for each 2024 US CPI release, ordered by release time.",
+      "schema": [
+        {
+          "name": "release_time",
+          "type": "datetime",
+          "description": "The time of the CPI announcement."
+        },
+        {
+          "name": "window_start",
+          "type": "datetime",
+          "description": "Five minutes before the release."
+        },
+        {
+          "name": "window_end",
+          "type": "datetime",
+          "description": "Sixty minutes after the release."
+        },
+        {
+          "name": "es_return",
+          "type": "float64",
+          "nullable": true,
+          "unit": "percent",
+          "description": "E-mini S&P 500 futures price return."
+        },
+        {
+          "name": "eurusd_return",
+          "type": "float64",
+          "nullable": true,
+          "unit": "percent",
+          "description": "EUR/USD price return."
+        },
+        {
+          "name": "us10y_change",
+          "type": "float64",
+          "nullable": true,
+          "unit": "basis_points",
+          "description": "Change in the US 10-year Treasury yield."
+        },
+        {
+          "name": "btc_return",
+          "type": "float64",
+          "nullable": true,
+          "unit": "percent",
+          "description": "Bitcoin USD price return."
+        }
+      ]
+    },
+    {
+      "name": "coverage",
+      "type": "table",
+      "description": "Observation coverage by market.",
+      "schema": [
+        {
+          "name": "series",
+          "type": "string",
+          "description": "Market data series."
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "Unit of the measured change."
+        },
+        {
+          "name": "events",
+          "type": "int64",
+          "description": "Number of releases in the calendar."
+        },
+        {
+          "name": "usable",
+          "type": "int64",
+          "description": "Releases with both required observations."
+        },
+        {
+          "name": "missing",
+          "type": "int64",
+          "description": "Releases missing a required observation."
+        }
+      ]
+    }
+  ]
+}

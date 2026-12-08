@@ -193,7 +193,7 @@ stays in storage, and shared DEV will retire the existing answer links at
 cutover. The history findings above are evidence from the original preflight.
 
 The shared SDK passed 884 Python and 104 JavaScript tests against the generated
-Native preview packages. The verified Portal change set is ready to preview
+Native preview packages. The verified Platform change set is staged
 alongside the exact Native and Agent releases. The post-deployment sequence is
 one natural AP03 replay, then the AP04 screen and subsequent notebooks.
 [SDK conformance](https://github.com/EPOCHDevs/EpochSDK/pull/97) ·
