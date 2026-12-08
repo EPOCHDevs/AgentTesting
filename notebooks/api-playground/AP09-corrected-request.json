@@ -1,0 +1,10 @@
+{
+  "task": "Compare SPY and QQQ by their calendar-month price returns in 2024. Use split-adjusted daily closes from Barchart, exclude dividends, and use the previous month-end as the baseline. Which had the higher cumulative price return?",
+  "outputs": [
+    {
+      "name": "summary",
+      "type": "text",
+      "instructions": "Identify the ETF with the higher cumulative price return and give both values."
+    }
+  ]
+}

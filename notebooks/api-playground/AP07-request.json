@@ -1,0 +1,42 @@
+{
+  "task": "Using the same data and months, which region drove the February change? Give me a small JSON summary with the net change for each region and for the two regions together.",
+  "outputs": [
+    {
+      "name": "change",
+      "type": "json",
+      "description": "Net sales change from January to February in USD.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "leading_region": {
+            "type": "string",
+            "enum": [
+              "EU",
+              "US"
+            ],
+            "description": "Region with the larger net sales increase."
+          },
+          "eu_change_usd": {
+            "type": "integer",
+            "description": "Change in EU net sales."
+          },
+          "us_change_usd": {
+            "type": "integer",
+            "description": "Change in US net sales."
+          },
+          "total_change_usd": {
+            "type": "integer",
+            "description": "Combined change in net sales."
+          }
+        },
+        "required": [
+          "leading_region",
+          "eu_change_usd",
+          "us_change_usd",
+          "total_change_usd"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "task": "Use the reviewed Monthly Regional Sales dataset in my Space. Compare net sales after refunds for the US and EU in January and February 2025, in US dollars. Show one row per month and region, sorted by month and then region, and tell me which region drove the change.",
+  "outputs": [
+    {
+      "name": "summary",
+      "type": "text",
+      "instructions": "Explain the change in total net sales and identify the region that contributed most."
+    },
+    {
+      "name": "net_sales",
+      "type": "table",
+      "description": "One row for each requested month and region, ordered by month then region. Net sales are gross sales less refunds.",
+      "schema": [
+        {
+          "name": "month",
+          "type": "string",
+          "description": "Calendar month in YYYY-MM form."
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "description": "US or EU."
+        },
+        {
+          "name": "net_sales",
+          "type": "int64",
+          "unit": "USD",
+          "description": "Net sales in whole US dollars."
+        }
+      ]
+    }
+  ]
+}

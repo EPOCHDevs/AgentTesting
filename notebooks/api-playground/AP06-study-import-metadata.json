@@ -1,0 +1,70 @@
+{
+  "frame_schema": {
+    "columns": [
+      {
+        "name": "month",
+        "dtype": "timestamp[ns,UTC]",
+        "nullable": false,
+        "is_index": true,
+        "description": "Calendar month label, encoded at Eastern midnight on its first day.",
+        "transforms": [
+          {
+            "kind": "ParseDateTime",
+            "format": "%Y-%m-%d"
+          },
+          {
+            "kind": "AssumeTimezone",
+            "tz": "America/New_York"
+          }
+        ]
+      },
+      {
+        "name": "region",
+        "dtype": "utf8",
+        "nullable": false,
+        "description": "Sales region, US or EU."
+      },
+      {
+        "name": "gross_sales_usd",
+        "dtype": "int64",
+        "nullable": false,
+        "unit": "USD",
+        "description": "Gross sales amount."
+      },
+      {
+        "name": "refunds_usd",
+        "dtype": "int64",
+        "nullable": false,
+        "unit": "USD",
+        "description": "Refund amount to subtract from gross sales."
+      }
+    ],
+    "transforms": [
+      {
+        "kind": "PromoteIndex"
+      }
+    ]
+  },
+  "dataframe_metadata": {
+    "data_type": "sales",
+    "description": "Final reviewed monthly regional sales in USD for January and February 2025. Multiple rows per region and month. Subtract refunds from gross sales.",
+    "foundation": "Nanosecond",
+    "entity_columns": [
+      "region"
+    ],
+    "source_capabilities": {
+      "range": "Unsupported",
+      "future_rows": "PastOrPresentOnly",
+      "predecessor": "Unsupported",
+      "availability_axis": "None"
+    }
+  },
+  "time_axis": {
+    "meaning": "observation",
+    "source_precision": "date",
+    "source_timezone": "America/New_York",
+    "assumed": true,
+    "date_only_convention": "The month is labelled with its first calendar day at midnight Eastern time."
+  },
+  "key_fields": []
+}

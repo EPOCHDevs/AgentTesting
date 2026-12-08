@@ -1,0 +1,10 @@
+{
+  "task": "Compare the two options and recommend one.",
+  "outputs": [
+    {
+      "name": "summary",
+      "type": "text",
+      "instructions": "Explain the recommendation briefly and identify the options compared."
+    }
+  ]
+}
