@@ -163,8 +163,9 @@ answers with table references. Strongly consistent reads confirmed 44 missing
 execution index entries. Thirty-three source records lack a sealed revision
 and have no retained snapshot at the expected object prefix. The new publisher
 requires these facts to reopen the same history. The local importer also has
-no DEV S3 application mode, so this preflight made no changes to the live
-answer store. The legacy inventory increased during verification, so final
+no DEV S3 application mode. Its in-memory rehearsal imported and reopened
+all six retained answers that have no Native relation dependency. The live
+answer store stayed unchanged. The legacy inventory increased during verification, so final
 migration also needs a verified drain of the old writer.
 
 The Native package check and the Platform check passed. The wider SDK tests
