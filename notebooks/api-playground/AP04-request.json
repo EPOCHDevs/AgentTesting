@@ -1,0 +1,88 @@
+{
+  "task": "Which S&P 500 stocks are the strongest over the past three months? Use current S&P 500 membership and the latest completed US trading session. Show the top 20 stocks that averaged at least $20 million in daily trading value over the last 20 completed sessions. Calculate daily trading value from close times volume on a consistent share basis. Measure the price return using split-adjusted closes, from the last close on or before the date three calendar months earlier. Exclude stocks missing any required observation. Break return ties by ticker, then listing ID. Give me a ranked table, a separate table with the screening counts, and a short explanation of exclusions and any gaps in the roster.",
+  "outputs": [
+    {
+      "name": "summary",
+      "type": "text",
+      "format": "plain",
+      "instructions": "Summarize the result. Give the membership source and snapshot date if known, the closing cutoff, the source and price and volume basis, and any material reasons for excluding stocks."
+    },
+    {
+      "name": "shortlist",
+      "type": "table",
+      "description": "Up to 20 eligible listings, ordered by rank.",
+      "schema": [
+        {
+          "name": "rank",
+          "type": "int64",
+          "description": "Rank by three-month price return, highest first."
+        },
+        {
+          "name": "ticker",
+          "type": "string",
+          "description": "Listing ticker."
+        },
+        {
+          "name": "listing_id",
+          "type": "string",
+          "description": "Canonical listing identifier."
+        },
+        {
+          "name": "price_return",
+          "type": "float64",
+          "unit": "fraction",
+          "description": "Three-month split-adjusted price return."
+        },
+        {
+          "name": "daily_trading_value",
+          "type": "float64",
+          "unit": "USD",
+          "description": "Average daily close times volume over the last 20 completed sessions."
+        }
+      ]
+    },
+    {
+      "name": "coverage",
+      "type": "table",
+      "description": "One row for the roster and screening cutoff.",
+      "schema": [
+        {
+          "name": "snapshot_date",
+          "type": "date",
+          "nullable": true,
+          "description": "Effective date of the current membership snapshot, when available."
+        },
+        {
+          "name": "closing_session",
+          "type": "date",
+          "description": "Last completed session used for the screen."
+        },
+        {
+          "name": "roster_complete",
+          "type": "boolean",
+          "description": "Whether the membership source reports a complete roster."
+        },
+        {
+          "name": "screened",
+          "type": "int64",
+          "description": "Number of distinct listings evaluated."
+        },
+        {
+          "name": "qualified",
+          "type": "int64",
+          "description": "Listings that met the liquidity threshold and had all required observations."
+        },
+        {
+          "name": "insufficient_data",
+          "type": "int64",
+          "description": "Listings excluded for missing a required observation."
+        },
+        {
+          "name": "below_liquidity",
+          "type": "int64",
+          "description": "Listings with usable data that missed the liquidity threshold."
+        }
+      ]
+    }
+  ]
+}

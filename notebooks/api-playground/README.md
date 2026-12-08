@@ -10,11 +10,12 @@ and **Read** in order. The **Ask** cell sends a request.
 | [AP01 · Compare monthly returns](AP01-compare-monthly-returns.ipynb) | A question about SPY and QQQ, progress as Epoch works, and a saved written answer. |
 | [AP02 · Compare volatility](AP02-compare-volatility.ipynb) | A summary and a structured volatility table for MSFT and SPY. |
 | [AP03 · Mixed outputs through the API](AP03-mixed-outputs.ipynb) | A live API run with a written brief, JSON summary, performance table, trade counts, and verified conversation cleanup. |
+| [AP04 · Rank liquid S&P 500 stocks](AP04-sp500-liquidity-screen.ipynb) | A ranked liquidity screen with a paged shortlist and coverage counts. The DEV run is pending. |
 
 Run **Wait** while the request is active to watch the API progress stream.
 AP03's saved output shows the timeline from the completed run's records.
 The final cell records verification for the saved example.
 
-Keep [AP03's request file](AP03-request.json) next to its notebook when exporting
-the folder. The notebook shows the study settings and loads the exact output
-schemas from that file.
+Keep the request files next to their notebooks when exporting the folder. The
+notebooks show the study settings and load the exact output schemas from those
+files.
