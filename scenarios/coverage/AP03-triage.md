@@ -156,7 +156,7 @@ same answer reopened after the temporary conversation expired. The
 [notebook](../../notebooks/api-playground/AP03-mixed-outputs.ipynb) records the
 exact request and the saved results.
 
-The paired DEV rollout remains blocked by retained histories. A complete
+The first cutover preflight checked whether DEV’s existing answer links could be kept. A complete
 read-only listing scanned 6,495 legacy answers. Of those, 49 reference an
 execution whose job index or sealed output revision is missing, including 34
 answers with table references. Strongly consistent reads confirmed 44 missing
@@ -170,7 +170,7 @@ migration also needs a verified drain of the old writer.
 
 The Native package check and the Platform check passed. The wider SDK tests
 still include failing pre-cutover answer and lifecycle cases. DEV remains on
-Native RC140 while the history migration and paired release are incomplete.
+Native RC140 until the paired release completes.
 [AP04](../../notebooks/api-playground/AP04-sp500-liquidity-screen.ipynb) is
 prepared and awaits its DEV run after deployment.
 
@@ -186,3 +186,15 @@ preserves the Markets Batch worker's existing secret set.
 [SDK](https://github.com/EPOCHDevs/EpochSDK/pull/96) ·
 [Portal](https://github.com/EPOCHDevs/EpochClientPortal/pull/440) ·
 [Infrastructure](https://github.com/EPOCHDevs/epoch-terraform/pull/378)
+
+
+The owner confirmed that DEV can start with a fresh answer store. The old data
+stays in storage, and shared DEV will retire the existing answer links at
+cutover. The history findings above are evidence from the original preflight.
+
+The shared SDK passed 884 Python and 104 JavaScript tests against the generated
+Native preview packages. The verified Portal change set is ready to preview
+alongside the exact Native and Agent releases. The post-deployment sequence is
+one natural AP03 replay, then the AP04 screen and subsequent notebooks.
+[SDK conformance](https://github.com/EPOCHDevs/EpochSDK/pull/97) ·
+[RC141 release build](https://github.com/EPOCHDevs/EpochBackend/actions/runs/47999736660)
