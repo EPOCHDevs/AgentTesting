@@ -173,3 +173,16 @@ still include failing pre-cutover answer and lifecycle cases. DEV remains on
 Native RC140 while the history migration and paired release are incomplete.
 [AP04](../../notebooks/api-playground/AP04-sp500-liquidity-screen.ipynb) is
 prepared and awaits its DEV run after deployment.
+
+
+The review branches are staged. Native packaging, Platform checks, and the
+shared SDK contract and TypeScript checks passed in CI. Focused local checks
+passed for EpochAI (124), SDK paging and research (131), Portal retained
+reports (7), and the infrastructure environment and firewall (175). The
+infrastructure change keeps the publisher credential on the coordinator and
+preserves the Markets Batch worker's existing secret set.
+[Native](https://github.com/EPOCHDevs/EpochBackend/pull/1014) ·
+[Platform](https://github.com/EPOCHDevs/EpochPlatform/pull/132) ·
+[SDK](https://github.com/EPOCHDevs/EpochSDK/pull/96) ·
+[Portal](https://github.com/EPOCHDevs/EpochClientPortal/pull/440) ·
+[Infrastructure](https://github.com/EPOCHDevs/epoch-terraform/pull/378)
