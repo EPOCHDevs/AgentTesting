@@ -146,3 +146,29 @@ The earlier local fixture results cover contract and commit behavior. Live
 results above exercise the current service. The unified publisher, typed
 attachment path, and actionable failure mapping remain implementation
 work. Record the evidence and rerun acceptance before selecting a release.
+
+## DEV cutover preflight
+
+The natural AP03 replay passed on the isolated candidate. One API request ran
+one AAPL backtest and one saved-result report. It published the JSON and table
+in 2 minutes 15 seconds, with no clarification or failed progress step. The
+same answer reopened after the temporary conversation expired. The
+[notebook](../../notebooks/api-playground/AP03-mixed-outputs.ipynb) records the
+exact request and the saved results.
+
+The paired DEV rollout remains blocked by retained histories. A complete
+read-only listing scanned 6,495 legacy answers. Of those, 49 reference an
+execution whose job index or sealed output revision is missing, including 34
+answers with table references. Strongly consistent reads confirmed 44 missing
+execution index entries. Thirty-three source records lack a sealed revision
+and have no retained snapshot at the expected object prefix. The new publisher
+requires these facts to reopen the same history. The local importer also has
+no DEV S3 application mode, so this preflight made no changes to the live
+answer store. The legacy inventory increased during verification, so final
+migration also needs a verified drain of the old writer.
+
+The Native package check and the Platform check passed. The wider SDK tests
+still include failing pre-cutover answer and lifecycle cases. DEV remains on
+Native RC140 while the history migration and paired release are incomplete.
+[AP04](../../notebooks/api-playground/AP04-sp500-liquidity-screen.ipynb) is
+prepared and awaits its DEV run after deployment.
