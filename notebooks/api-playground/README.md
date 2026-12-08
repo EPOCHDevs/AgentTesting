@@ -12,6 +12,7 @@ and **Read** in order. The **Ask** cell sends a request.
 | [AP03 · Mixed outputs through the API](AP03-mixed-outputs.ipynb) | A live API run with a written brief, JSON summary, performance table, trade counts, and verified conversation cleanup. |
 | [AP04 · Rank liquid S&P 500 stocks](AP04-sp500-liquidity-screen.ipynb) | A ranked liquidity screen with a paged shortlist and coverage counts. The DEV run is pending. |
 | [AP05 · Compare markets around CPI releases](AP05-cpi-cross-market.ipynb) | A release-by-release comparison across futures, FX, yields, and Bitcoin. The DEV run is pending. |
+| [AP06 · Research data saved in Space](AP06-sales-in-space.ipynb) | A question that finds a saved sales dataset and checks the answer against synthetic sample data. The DEV run is pending. |
 
 Run **Wait** while the request is active to watch the API progress stream.
 AP03's saved output shows the timeline from the completed run's records.

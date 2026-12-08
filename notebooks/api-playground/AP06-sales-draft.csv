@@ -1,0 +1,5 @@
+month,region,gross_sales_usd,refunds_usd
+2025-01-01,US,160,10
+2025-01-01,EU,150,30
+2025-02-01,US,180,20
+2025-02-01,EU,140,10
