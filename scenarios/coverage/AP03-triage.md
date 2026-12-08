@@ -198,3 +198,13 @@ alongside the exact Native and Agent releases. The post-deployment sequence is
 one natural AP03 replay, then the AP04 screen and subsequent notebooks.
 [SDK conformance](https://github.com/EPOCHDevs/EpochSDK/pull/97) ·
 [RC141 release build](https://github.com/EPOCHDevs/EpochBackend/actions/runs/47999736660)
+
+## DEV cutover and replay
+
+Backend RC141, Platform, and EpochAI were aligned on the same published reference. The Portal build completed. The first Backend deployment used the image-promotion role, which lacked permission to update the IAM policies supplied by the reviewed infrastructure change. The standard DEV CloudFormation execution role restored the stack and applied the scoped change successfully. The seven-point SPY smoke check passed before the Agent switch.
+
+The natural API replay completed in 2 minutes 59 seconds. It used one AAPL backtest and one report. The version 1 answer and table reopened after automatic thread cleanup. API and MCP returned the same published contents. An undeclared table returned `400 INVALID_REQUEST` with actionable guidance, and a missing answer version returned `404`. The dashboard opened in DEV after the Portal build.
+
+The performance figures agree across the two outputs. The trade count did not pass. The API report returned `0`, and the retained Native ledger and dashboard show 25 realized closes and one open position. The saved report selects `Round_trips.Status` and counts rows where `lower(status) = 'closed'`. The stored status is the trade outcome, such as `WIN` or `LOSS`. The close datetime can be a terminal mark on an open position. The zero was calculated by the report, and the publisher delivered that calculation as authored.
+
+Use the realized-close definition from the Native trade ledger for retained reports. A targeted replay should use the same backtest and check that the typed answer agrees with the ledger for ordinary closes, a residual open position, and dispositions. The scenario’s original answer remains accessible for comparison.
